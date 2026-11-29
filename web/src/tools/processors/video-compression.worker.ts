@@ -8,10 +8,78 @@ import {
   Mp4OutputFormat,
   WebMOutputFormat,
   canEncodeAudio,
+  type InputAudioTrack,
+  type InputVideoTrack,
 } from 'mediabunny'
 import { bilingual as b, LocalizedError } from '../../lib/locale'
 import type { ToolValues } from '../registry'
 import { compressionSummary, displayBytes, targetBytes, targetVideoBitrates } from './compression'
+import { bytesBlob } from './shared'
+import {
+  openSoftwareFile,
+  probeSoftwareMedia,
+  softwareAudioArgs,
+  softwareOutput,
+  softwareTrack,
+  softwareVideoArgs,
+  trackDuration,
+  videoRate,
+  videoSize,
+} from './software-media'
+
+const audioRates = [
+  16000, 24000, 32000, 48000, 64000, 80000, 96000, 128000, 160000, 192000, 256000, 320000,
+]
+
+async function compressInBrowser(
+  input: Input,
+  videoTrack: InputVideoTrack,
+  audioTrack: InputAudioTrack | null,
+  options: {
+    webm: boolean
+    width: number
+    height: number
+    frameRate: number
+    video: number
+    audio: number
+  },
+  onProgress: (value: number) => void,
+) {
+  const { webm, width, height, frameRate, video, audio } = options
+  const format = webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' })
+  const target = new BufferTarget()
+  const conversion = await Conversion.init({
+    input,
+    output: new Output({ format, target }),
+    tracks: 'primary',
+    showWarnings: false,
+    video: {
+      codec: webm ? 'vp9' : 'avc',
+      bitrate: video,
+      width,
+      height,
+      fit: 'contain',
+      forceTranscode: true,
+      ...(frameRate > 0 && { frameRate }),
+    },
+    audio:
+      audio > 0
+        ? { codec: webm ? 'opus' : 'aac', bitrate: audio, forceTranscode: true }
+        : { discard: true },
+  })
+  if (
+    !conversion.isValid ||
+    !conversion.utilizedTracks.includes(videoTrack) ||
+    (audio > 0 && !conversion.utilizedTracks.includes(audioTrack!))
+  ) {
+    await conversion.cancel()
+    throw new Error('Browser codec could not compress all requested tracks')
+  }
+  conversion.onProgress = onProgress
+  await conversion.execute()
+  if (!target.buffer?.byteLength) throw new Error('Empty browser compression output')
+  return new Blob([target.buffer], { type: format.mimeType })
+}
 
 self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
   const values = data.values
@@ -19,53 +87,78 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
   const sendStatus = (zh: string, en: string) =>
     self.postMessage({ type: 'status', value: b(zh, en) })
+  let software: Awaited<ReturnType<typeof openSoftwareFile>> | undefined
+  let cachedProbe: ReturnType<typeof probeSoftwareMedia> | undefined
+  const getSoftware = async () => {
+    if (!software) {
+      sendStatus('正在加载本地软件编解码器…', 'Loading the local software codec…')
+      software = await openSoftwareFile(file)
+      cachedProbe = probeSoftwareMedia(software.core, software.path)
+    }
+    return { ...software, probe: cachedProbe! }
+  }
   try {
     sendStatus('正在读取视频时长与轨道…', 'Reading video duration and tracks…')
-    const videoTrack = await input.getPrimaryVideoTrack()
-    const audioTrack = await input.getPrimaryAudioTrack()
-    if (!videoTrack)
-      throw new LocalizedError('文件中没有视频轨道。', 'The file has no video track.')
-    const duration = await input.computeDuration()
+    const format = String(values.format)
+    const webm = format === 'webm'
+    if (!webm && format !== 'mp4') throw new Error('Invalid compression format')
+    const requestedFrameRate = Number(values.frameRate)
+    let videoTrack: InputVideoTrack | null = null
+    let audioTrack: InputAudioTrack | null = null
+    let duration: number
+    let naturalWidth: number
+    let naturalHeight: number
+    let sourceRate: number
+    let hasAudio: boolean
+    let useSoftware = false
+    try {
+      videoTrack = await input.getPrimaryVideoTrack()
+      if (!videoTrack) throw new Error('Browser found no video track')
+      audioTrack = await input.getPrimaryAudioTrack()
+      hasAudio = audioTrack !== null
+      duration = await input.computeDuration()
+      naturalWidth = await videoTrack.getDisplayWidth()
+      naturalHeight = await videoTrack.getDisplayHeight()
+      sourceRate =
+        requestedFrameRate > 0 ? (await videoTrack.computePacketStats(100)).averagePacketRate : 0
+      if (!(duration > 0 && Number.isFinite(duration) && naturalWidth > 0 && naturalHeight > 0))
+        throw new Error('Invalid browser media metadata')
+    } catch {
+      useSoftware = true
+      const { probe } = await getSoftware()
+      const video = softwareTrack(probe, 'video')
+      if (!video) throw new LocalizedError('文件中没有视频轨道。', 'The file has no video track.')
+      hasAudio = Boolean(softwareTrack(probe, 'audio'))
+      duration = trackDuration(probe, video) ?? 0
+      const size = videoSize(video)
+      naturalWidth = size.width
+      naturalHeight = size.height
+      sourceRate = videoRate(video)
+    }
     if (!Number.isFinite(duration) || duration <= 0)
       throw new LocalizedError('无法读取有效的视频时长。', 'Cannot read a valid video duration.')
     const target = values.compressionMode === 'target' ? targetBytes(values, 256) : 0
     const keepAudio =
-      !!audioTrack && (target ? values.targetAudio !== 'remove' : Number(values.audioBitrate) > 0)
-    const audioCodec = values.format === 'webm' ? 'opus' : 'aac'
-    const audioConfig = keepAudio
-      ? {
-          numberOfChannels: await audioTrack!.getNumberOfChannels(),
-          sampleRate: await audioTrack!.getSampleRate(),
+      hasAudio && (target ? values.targetAudio !== 'remove' : Number(values.audioBitrate) > 0)
+    let supportedAudioBitrates = audioRates
+    if (keepAudio && audioTrack && !useSoftware) {
+      try {
+        const audioConfig = {
+          numberOfChannels: await audioTrack.getNumberOfChannels(),
+          sampleRate: await audioTrack.getSampleRate(),
         }
-      : null
-    const supportedAudioBitrates: number[] = []
-    if (keepAudio) {
-      if (target) {
-        // Native AAC encoders can support only specific rates (e.g. 96 / 128 kbps).
-        const candidates = [
-          16000, 24000, 32000, 48000, 64000, 80000, 96000, 128000, 160000, 192000, 256000, 320000,
-        ]
         const support = await Promise.all(
-          candidates.map(async (bitrate) =>
-            (await canEncodeAudio(audioCodec, { ...audioConfig!, bitrate })) ? bitrate : 0,
+          (target ? audioRates : [Number(values.audioBitrate) * 1000]).map(async (bitrate) =>
+            (await canEncodeAudio(webm ? 'opus' : 'aac', { ...audioConfig, bitrate }))
+              ? bitrate
+              : 0,
           ),
         )
-        supportedAudioBitrates.push(...support.filter((bitrate) => bitrate > 0))
-        if (!supportedAudioBitrates.length)
-          throw new LocalizedError(
-            '浏览器不能编码此音轨，请换一种格式或选择移除音轨。',
-            'The browser cannot encode this audio track. Try another format or remove audio.',
-          )
-      } else if (
-        !(await canEncodeAudio(audioCodec, {
-          ...audioConfig!,
-          bitrate: Number(values.audioBitrate) * 1000,
-        }))
-      ) {
-        throw new LocalizedError(
-          `浏览器不支持 ${values.audioBitrate} kbps 的音频编码。MP4 可尝试 96 / 128 / 192 kbps，或换用 WebM / 移除音轨。`,
-          `The browser cannot encode audio at ${values.audioBitrate} kbps. For MP4 try 96 / 128 / 192 kbps, or use WebM / remove audio.`,
-        )
+        const valid = support.filter((bitrate) => bitrate > 0)
+        if (valid.length) supportedAudioBitrates = valid
+        else useSoftware = true
+      } catch {
+        useSoftware = true
       }
     }
     let bitrates = target
@@ -79,18 +172,10 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
       bitrates.video += bitrates.audio - audio
       bitrates.audio = audio
     }
-    const naturalWidth = await videoTrack.getDisplayWidth()
-    const naturalHeight = await videoTrack.getDisplayHeight()
-    if (!naturalWidth || !naturalHeight)
-      throw new LocalizedError('视频尺寸无效。', 'Video dimensions are invalid.')
     const maximum = values.resolution === 'original' ? 0 : Number(values.resolution)
     let ratio = maximum > 0 ? Math.min(1, maximum / Math.min(naturalWidth, naturalHeight)) : 1
-    const requestedFrameRate = Number(values.frameRate)
-    const sourceStats = requestedFrameRate > 0 ? await videoTrack.computePacketStats(100) : null
     const frameRate =
-      requestedFrameRate > 0
-        ? Math.min(requestedFrameRate, sourceStats?.averagePacketRate || requestedFrameRate)
-        : 0
+      requestedFrameRate > 0 ? Math.min(requestedFrameRate, sourceRate || requestedFrameRate) : 0
     const attempts = target ? 5 : 1
     let progress = 0
     for (let attempt = 0; attempt < attempts; attempt++) {
@@ -100,52 +185,51 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
         `正在压缩 · 第 ${attempt + 1} 次 · 视频 ${(bitrates.video / 1000).toFixed(0)} kbps · 音频 ${(bitrates.audio / 1000).toFixed(0)} kbps`,
         `Compressing · attempt ${attempt + 1} · video ${(bitrates.video / 1000).toFixed(0)} kbps · audio ${(bitrates.audio / 1000).toFixed(0)} kbps`,
       )
-      const format =
-        values.format === 'webm'
-          ? new WebMOutputFormat()
-          : new Mp4OutputFormat({ fastStart: 'in-memory' })
-      const targetBuffer = new BufferTarget()
-      const conversion = await Conversion.init({
-        input,
-        output: new Output({ format, target: targetBuffer }),
-        tracks: 'primary',
-        showWarnings: false,
-        video: {
-          codec: values.format === 'webm' ? 'vp9' : 'avc',
-          bitrate: bitrates.video,
-          width,
-          height,
-          fit: 'contain',
-          forceTranscode: true,
-          ...(frameRate > 0 && { frameRate }),
-        },
-        audio: keepAudio
-          ? {
-              codec: values.format === 'webm' ? 'opus' : 'aac',
-              bitrate: bitrates.audio,
-              forceTranscode: true,
-            }
-          : { discard: true },
-      })
-      if (
-        !conversion.isValid ||
-        !conversion.utilizedTracks.includes(videoTrack) ||
-        (keepAudio && !conversion.utilizedTracks.includes(audioTrack!))
-      ) {
-        await conversion.cancel()
-        throw new LocalizedError(
-          '浏览器无法解码输入或编码所选输出，请换一种格式，或使用新版 Chrome / Edge。',
-          'This browser cannot decode the input or encode the output. Try another format or a recent Chrome / Edge.',
-        )
-      }
-      conversion.onProgress = (value) => {
+      const onProgress = (value: number) => {
         progress = Math.max(progress, Math.min(0.99, (attempt + value) / attempts))
         self.postMessage({ type: 'progress', value: progress })
       }
-      await conversion.execute()
-      if (!targetBuffer.buffer?.byteLength)
-        throw new LocalizedError('没有生成有效输出。', 'No valid output was generated.')
-      const blob = new Blob([targetBuffer.buffer], { type: format.mimeType })
+      let blob: Blob | undefined
+      if (!useSoftware && videoTrack) {
+        try {
+          blob = await compressInBrowser(
+            input,
+            videoTrack,
+            audioTrack,
+            { webm, width, height, frameRate, ...bitrates },
+            onProgress,
+          )
+        } catch {
+          useSoftware = true
+          supportedAudioBitrates = audioRates
+          input.dispose()
+        }
+      }
+      if (!blob) {
+        const { core, path, probe } = await getSoftware()
+        const video = softwareTrack(probe, 'video')
+        const audio = softwareTrack(probe, 'audio')
+        if (!video || (keepAudio && !audio)) throw new Error('Missing required media tracks')
+        videoSize(video)
+        sendStatus('正在使用本地软件编解码器压缩…', 'Compressing with the local software codec…')
+        const limitRate = frameRate > 0 && (!sourceRate || sourceRate > frameRate)
+        const filters = `scale=${width}:${height},setsar=1${limitRate ? `,fps=${frameRate}` : ''}`
+        const args = ['-i', path, '-map', `0:${video.index}`, '-vf', filters]
+        if (keepAudio && audio)
+          args.push(
+            '-map',
+            `0:${audio.index}`,
+            ...softwareAudioArgs(format, bitrates.audio, audio.channels),
+          )
+        else args.push('-an')
+        args.push(...softwareVideoArgs(format, bitrates.video))
+        blob = bytesBlob(
+          softwareOutput(core, `compressed.${format}`, args, (seconds) =>
+            onProgress(seconds / duration),
+          ),
+          `video/${format}`,
+        )
+      }
       if (!target || blob.size <= target) {
         const name = `${file.name.replace(/\.[^.]+$/, '') || 'video'}-compressed.${values.format}`
         const files = [{ name, blob }]
@@ -190,11 +274,12 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
         error instanceof LocalizedError
           ? error.messages
           : b(
-              '视频压缩失败，文件可能损坏或使用了浏览器不支持的编码。',
-              'Video compression failed. The file may be damaged or use an unsupported codec.',
+              '视频压缩失败，请检查文件，或尝试缩短视频、降低分辨率。',
+              'Video compression failed. Check the file, or try a shorter clip or lower resolution.',
             ),
     })
   } finally {
     input.dispose()
+    software?.close()
   }
 }

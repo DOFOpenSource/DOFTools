@@ -1,6 +1,7 @@
 import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader, type FileEntry } from '@zip.js/zip.js'
 import { LocalizedError } from '../../lib/locale'
 import type { ToolRunContext } from '../registry'
+import { canvasBlob, loadToolImage } from './images'
 import { pause, status } from './shared'
 
 export interface ContentImage {
@@ -92,7 +93,7 @@ export async function relationships(archive: OfficeArchive, part: string) {
       : [],
   )
 }
-export async function imageCanvas(bytes: Uint8Array, name: string) {
+export async function imageCanvas(bytes: Uint8Array, name: string, context: ToolRunContext) {
   const ext = name.split('.').pop()?.toLowerCase()
   const type =
     ext === 'svg'
@@ -100,20 +101,16 @@ export async function imageCanvas(bytes: Uint8Array, name: string) {
       : ext === 'jpg' || ext === 'jpeg'
         ? 'image/jpeg'
         : `image/${ext}`
-  const url = URL.createObjectURL(new Blob([Uint8Array.from(bytes).buffer], { type }))
-  try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    if (image.naturalWidth * image.naturalHeight > 16000000) throw new Error('Image too large')
-    const canvas = document.createElement('canvas')
-    canvas.width = image.naturalWidth
-    canvas.height = image.naturalHeight
-    canvas.getContext('2d')!.drawImage(image, 0, 0)
-    return canvas
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+  const image = await loadToolImage(
+    new File([Uint8Array.from(bytes).buffer], name, { type }),
+    context,
+  )
+  if (image.naturalWidth * image.naturalHeight > 16000000) throw new Error('Image too large')
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d')!.drawImage(image, 0, 0)
+  return canvas
 }
 export async function readWord(archive: OfficeArchive, context: ToolRunContext) {
   const xml = await archive.xml('word/document.xml')
@@ -146,18 +143,20 @@ export async function readWord(archive: OfficeArchive, context: ToolRunContext) 
     const name = rels.get(attr(blip, 'embed') ?? '')
     const bytes = name && (await archive.bytes(name))
     if (!bytes || !name) continue
+    let canvas: HTMLCanvasElement | undefined
     try {
-      const canvas = await imageCanvas(bytes, name)
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-      if (blob)
-        page.images.push({
-          bytes: new Uint8Array(await blob.arrayBuffer()),
-          width: canvas.width,
-          height: canvas.height,
-        })
-      canvas.width = canvas.height = 0
+      canvas = await imageCanvas(bytes, name, context)
+      const blob = await canvasBlob(canvas, 'image/png', context)
+      page.images.push({
+        bytes: new Uint8Array(await blob.arrayBuffer()),
+        width: canvas.width,
+        height: canvas.height,
+      })
     } catch {
+      context.signal.throwIfAborted()
       /* Unsupported legacy vector images do not replace editable text. */
+    } finally {
+      if (canvas) canvas.width = canvas.height = 0
     }
   }
   context.signal.throwIfAborted()

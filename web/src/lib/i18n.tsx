@@ -18,8 +18,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
         'content',
         translate(
           locale,
-          '芙芙的狗工具箱：纯前端工具箱，预留图片、视频、音频、文档与其他分类，支持八种风格与电脑端本地 AI。',
-          'DogOfFurina Toolbox: a browser toolbox with image, video, audio, document and other categories, eight styles, and local AI on desktop.',
+          '芙芙的狗工具箱：浏览器内运行的图片、视频、音频和文档工具，支持十一种主题、桌面多窗口与电脑端本地 AI。',
+          'DogOfFurina Toolbox: local image, video, audio, and document tools with eleven themes, desktop windows, and local AI.',
         ),
       )
   }, [locale])

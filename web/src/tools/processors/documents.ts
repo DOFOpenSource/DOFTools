@@ -190,7 +190,7 @@ function reflow(pages: ContentPage[]) {
     )
   return result
 }
-async function renderContent(page: ContentPage) {
+async function renderContent(page: ContentPage, context: ToolRunContext) {
   if (page.canvas) return page.canvas
   const canvas = document.createElement('canvas')
   canvas.width = 1240
@@ -261,7 +261,7 @@ async function renderContent(page: ContentPage) {
   }
   for (const image of page.images) {
     const { imageCanvas } = await import('./office')
-    const source = await imageCanvas(image.bytes, 'image.png')
+    const source = await imageCanvas(image.bytes, 'image.png', context)
     const ratio = Math.min(
       1100 / image.width,
       Math.max(100, canvas.height - y - 70) / image.height,
@@ -277,11 +277,16 @@ async function exportPdf(pages: ContentPage[], context: ToolRunContext) {
   const pdf = await PDFDocument.create()
   for (const [index, content] of pages.entries()) {
     status(context, `正在生成 PDF 第 ${index + 1} 页`, `Writing PDF page ${index + 1}`)
-    const canvas = await renderContent(content)
-    const image = await pdf.embedPng(await (await canvasBlob(canvas, 'image/png')).arrayBuffer())
-    const page = pdf.addPage([595.28, (595.28 * canvas.height) / canvas.width])
-    page.drawImage(image, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() })
-    if (canvas !== content.canvas) canvas.width = canvas.height = 0
+    const canvas = await renderContent(content, context)
+    try {
+      const image = await pdf.embedPng(
+        await (await canvasBlob(canvas, 'image/png', context)).arrayBuffer(),
+      )
+      const page = pdf.addPage([595.28, (595.28 * canvas.height) / canvas.width])
+      page.drawImage(image, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() })
+    } finally {
+      if (canvas !== content.canvas) canvas.width = canvas.height = 0
+    }
     context.onProgress(0.7 + ((index + 1) / pages.length) * 0.25)
     await pause(context.signal)
   }
@@ -293,7 +298,7 @@ async function exportWord(pages: ContentPage[], context: ToolRunContext) {
     status(context, `正在生成 Word 第 ${index + 1} 页`, `Writing Word page ${index + 1}`)
     const children: (Paragraph | Table)[] = []
     if (page.canvas) {
-      const blob = await canvasBlob(page.canvas, 'image/png')
+      const blob = await canvasBlob(page.canvas, 'image/png', context)
       const width = 600,
         height = Math.round((width * page.canvas.height) / page.canvas.width)
       children.push(
@@ -367,6 +372,14 @@ async function exportWord(pages: ContentPage[], context: ToolRunContext) {
   }
   return Packer.toBlob(new WordDocument({ sections }))
 }
+function imageDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
 async function exportPowerPoint(pages: ContentPage[], context: ToolRunContext) {
   const pptx = new PptxGenJS()
   pptx.layout = 'LAYOUT_WIDE'
@@ -377,7 +390,7 @@ async function exportPowerPoint(pages: ContentPage[], context: ToolRunContext) {
     const slide = pptx.addSlide()
     slide.background = { color: 'FFFFFF' }
     if (page.canvas) {
-      const data = page.canvas.toDataURL('image/png')
+      const data = await imageDataUrl(await canvasBlob(page.canvas, 'image/png', context))
       const ratio = Math.min(13.333 / page.canvas.width, 7.5 / page.canvas.height)
       const w = page.canvas.width * ratio,
         h = page.canvas.height * ratio
@@ -416,17 +429,14 @@ async function exportPowerPoint(pages: ContentPage[], context: ToolRunContext) {
           y += Math.min(4.5, table.length * 0.2)
         }
       for (const image of page.images) {
-        const { imageCanvas } = await import('./office')
-        const canvas = await imageCanvas(image.bytes, 'image.png')
         const ratio = Math.min(5 / image.width, 3 / image.height)
         slide.addImage({
-          data: canvas.toDataURL(),
+          data: await imageDataUrl(bytesBlob(image.bytes, 'image/png')),
           x: 0.5,
           y: Math.min(4.2, y),
           w: image.width * ratio,
           h: image.height * ratio,
         })
-        canvas.width = canvas.height = 0
       }
     }
     context.onProgress(0.7 + ((index + 1) / pages.length) * 0.2)

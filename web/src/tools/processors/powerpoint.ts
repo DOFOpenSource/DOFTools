@@ -9,6 +9,7 @@ import {
   relationships,
   type OfficeArchive,
 } from './office'
+import { canvasBlob } from './images'
 import { pause, status } from './shared'
 
 function color(node: Element | undefined, fallback: string) {
@@ -68,21 +69,21 @@ export async function readPowerPoint(archive: OfficeArchive, context: ToolRunCon
         const imageName = imageRels.get(attr(first(node, 'blip'), 'embed') ?? '')
         const bytes = imageName && (await archive.bytes(imageName))
         if (bytes && imageName) {
+          let image: HTMLCanvasElement | undefined
           try {
-            const image = await imageCanvas(bytes, imageName)
+            image = await imageCanvas(bytes, imageName, context)
             ctx.drawImage(image, x, y, w, h)
-            const blob = await new Promise<Blob | null>((resolve) =>
-              image.toBlob(resolve, 'image/png'),
-            )
-            if (blob)
-              page.images.push({
-                bytes: new Uint8Array(await blob.arrayBuffer()),
-                width: image.width,
-                height: image.height,
-              })
-            image.width = image.height = 0
+            const blob = await canvasBlob(image, 'image/png', context)
+            page.images.push({
+              bytes: new Uint8Array(await blob.arrayBuffer()),
+              width: image.width,
+              height: image.height,
+            })
           } catch {
+            context.signal.throwIfAborted()
             /* Legacy vector and unsupported images are omitted. */
+          } finally {
+            if (image) image.width = image.height = 0
           }
         }
       } else if (node.localName === 'sp') {

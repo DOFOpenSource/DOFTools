@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f7f9f5" />
     <meta
       name="description"
-      content="芙芙的狗工具箱：浏览器内运行的图片、视频、音频和文档工具，支持八种主题与电脑端本地 AI。"
+      content="芙芙的狗工具箱：浏览器内运行的图片、视频、音频和文档工具，支持十一种主题、桌面多窗口与电脑端本地 AI。"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=furina" />
     <title>芙芙的狗工具箱</title>
@@ -47,7 +47,8 @@
     </style>
     <script>
       ;(() => {
-        const base = '/'
+        const beta = 'production' === 'beta'
+        const base = beta ? '/beta/' : '/'
         const url = new URL(location.href)
         const restored = url.searchParams.get('__route')
         const legacy = url.hash.startsWith('#/') ? url.hash.slice(1) : null
@@ -73,7 +74,15 @@
         document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN'
         document.documentElement.dataset.language = language === 'en' ? 'en' : 'zh-CN'
         if (language === 'en') document.title = 'DogOfFurina Toolbox'
+        const desktopStyle = ['windows', 'macos', 'linux'].includes(style)
+        const desktopAllowed =
+          desktopStyle &&
+          !matchMedia('(max-width: 800px)').matches &&
+          !navigator.userAgentData?.mobile &&
+          !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) &&
+          !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
         if (
+          desktopAllowed ||
           [
             'default',
             'material',
@@ -92,6 +101,7 @@
             .matches
             ? 'dark'
             : 'light'
+        if (beta && read('beta-opted-in') !== true) return
         if (read('onboarded') !== true) document.documentElement.dataset.bootSetup = ''
         else if (
           ['genshin', 'zenless', 'endfield', 'minecraft'].includes(style) &&
@@ -100,8 +110,8 @@
           document.documentElement.dataset.bootOpening = style
       })()
     </script>
-    <script type="module" crossorigin src="/assets/index-D_4FVDNA.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-C9V2jMjT.css">
+    <script type="module" crossorigin src="/assets/index-BoN08OFt.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-GpEOzUPX.css">
   </head>
   <body>
     <div id="boot-opening" aria-label="DogOfFurina Toolbox"><span>DogOfFurina Toolbox</span></div>

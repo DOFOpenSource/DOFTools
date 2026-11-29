@@ -7,10 +7,11 @@ export interface FFmpegCore {
     unlink: (path: string) => void
   }
   exec: (...args: string[]) => number
+  ffprobe: (...args: string[]) => number
   reset: () => void
   setTimeout: (milliseconds: number) => void
   setProgress: (callback: (event: { time: number }) => void) => void
-  setLogger: (callback: (event: { message: string }) => void) => void
+  setLogger: (callback: (event: { type: 'stdout' | 'stderr'; message: string }) => void) => void
 }
 
 // Each cancellable Worker owns its single-thread core and virtual filesystem.

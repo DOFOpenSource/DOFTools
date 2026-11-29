@@ -1,6 +1,6 @@
 import { bilingual as b, LocalizedError, type LocalizedText } from '../../lib/locale'
 import type { ToolRunContext, ToolValues } from '../registry'
-import { canvasBlob } from './images'
+import { canvasBlob, loadToolImage } from './images'
 import { compressionSummary, displayBytes, targetBytes } from './compression'
 import { inputFiles, pause, status } from './shared'
 
@@ -14,14 +14,9 @@ export async function compressImages(values: ToolValues, context: ToolRunContext
   const details: LocalizedText[] = []
   for (const [index, file] of files.entries()) {
     status(context, `正在读取 ${file.name}`, `Reading ${file.name}`)
-    const url = URL.createObjectURL(file)
     const canvas = document.createElement('canvas')
     try {
-      const image = new Image()
-      image.src = url
-      await image.decode().catch(() => {
-        throw new LocalizedError(`无法读取图片：${file.name}`, `Cannot decode image: ${file.name}`)
-      })
+      const image = await loadToolImage(file, context)
       context.signal.throwIfAborted()
       const width = image.naturalWidth,
         height = image.naturalHeight
@@ -50,7 +45,7 @@ export async function compressImages(values: ToolValues, context: ToolRunContext
       }
       const encode = async (quality: number) => {
         await pause(context.signal)
-        const blob = await canvasBlob(canvas, type, quality / 100)
+        const blob = await canvasBlob(canvas, type, context, quality / 100)
         context.signal.throwIfAborted()
         return blob
       }
@@ -105,7 +100,6 @@ export async function compressImages(values: ToolValues, context: ToolRunContext
       context.onProgress((index + 1) / files.length)
     } finally {
       canvas.width = canvas.height = 0
-      URL.revokeObjectURL(url)
     }
   }
   return {

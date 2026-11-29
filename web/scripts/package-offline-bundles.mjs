@@ -15,15 +15,12 @@ async function size(directory, omitted = new Set()) {
   return bytes
 }
 
-async function pruneOldestBuild(root) {
+async function pruneOldestBuild(root, betaAssets) {
   const historyPath = new URL('asset-history.json', root)
   const history = JSON.parse(await readFile(historyPath, 'utf8'))
   if (history.builds.length < 4) return
-  const beta = await readFile(new URL('beta/channel.json', root), 'utf8').catch((error) => {
-    if (error.code !== 'ENOENT') throw error
-  })
   const oldest = history.builds.pop()
-  const retained = new Set([...history.builds.flat(), ...(beta ? JSON.parse(beta).assets : [])])
+  const retained = new Set([...history.builds.flat(), ...betaAssets])
   const retired = oldest.filter((name) => !retained.has(name))
   if (retired.some((name) => !/^[\w.-]+$/.test(name) || name.startsWith('.')))
     throw new Error('Invalid historical asset path')
@@ -33,6 +30,12 @@ async function pruneOldestBuild(root) {
 }
 
 export async function packageOfflineBundles(root, resources) {
+  const beta = await readFile(new URL('beta/channel.json', root), 'utf8')
+    .then(JSON.parse)
+    .catch((error) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+  const betaReserve = beta?.active === false ? 0 : BETA_RESERVE
   const folder = new URL('offline/', root)
   for (const entry of await readdir(folder, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) throw new Error('Unexpected offline resource symbolic link')
@@ -101,7 +104,7 @@ export async function packageOfflineBundles(root, resources) {
   )
   const availableSpace = async () =>
     1_000_000_000 -
-    BETA_RESERVE -
+    betaReserve -
     (await size(root, new Set(['offline-manifest.json', 'sw.js']))) -
     metadata * 2 -
     512 * 1024
@@ -116,11 +119,11 @@ export async function packageOfflineBundles(root, resources) {
     .reduce((sum, { bytes }) => sum + bytes.length, 0)
   let remaining = await availableSpace()
   if (remaining < requiredBytes) {
-    await pruneOldestBuild(root)
+    await pruneOldestBuild(root, beta?.assets ?? [])
     remaining = await availableSpace()
   }
   if (remaining < requiredBytes)
-    throw new Error('Not enough Pages space for the complete compressed ORT runtime')
+    throw new Error(`Compressed ORT runtime needs ${requiredBytes} bytes; ${remaining} available`)
   candidates.sort((a, b) => {
     const score = ({ bytes, bundle }) =>
       (bundle.decodedBytes - bytes.length + bundle.members.length * 4096) / bytes.length

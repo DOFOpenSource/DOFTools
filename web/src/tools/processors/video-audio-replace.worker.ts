@@ -1,18 +1,23 @@
-import { ALL_FORMATS, BlobSource, Input } from 'mediabunny'
 import { bilingual as b, LocalizedError } from '../../lib/locale'
 import type { ToolResult, ToolValues } from '../registry'
 import { bytesBlob, outputName } from './shared'
-import { getFFmpegCore, type FFmpegCore } from './ffmpeg'
+import {
+  openSoftwareFile,
+  probeSoftwareMedia,
+  removeSoftwareFiles,
+  softwareAudioArgs,
+  softwareTrack,
+  trackDuration,
+  videoSize,
+} from './software-media'
 import { replacementFiles } from './video-audio-replace-input'
 
 self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
   const values = data.values
   const progress = (value: number) => self.postMessage({ type: 'progress', value })
   const status = (zh: string, en: string) => self.postMessage({ type: 'status', value: b(zh, en) })
-  let core: FFmpegCore | undefined
-  let videoInput: Input | undefined
-  let audioInput: Input | undefined
-  const paths = ['video-input', 'audio-input', 'replaced.mp4', 'replaced.webm']
+  let videoInput: Awaited<ReturnType<typeof openSoftwareFile>> | undefined
+  let audioInput: Awaited<ReturnType<typeof openSoftwareFile>> | undefined
   try {
     const { video, audio } = replacementFiles(values)
     const format = String(values.format)
@@ -22,22 +27,20 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
         'Choose a valid output format and length.',
       )
     status('正在读取视频和音频时长…', 'Reading video and audio durations…')
-    videoInput = new Input({ source: new BlobSource(video), formats: ALL_FORMATS })
-    audioInput = new Input({ source: new BlobSource(audio), formats: ALL_FORMATS })
-    // These tracks match FFmpeg's explicit 0:v:0 and 1:a:0 maps.
-    const videoTrack = (await videoInput.getVideoTracks())[0]
-    const audioTrack = (await audioInput.getAudioTracks())[0]
+    videoInput = await openSoftwareFile(video, 'video-input')
+    audioInput = await openSoftwareFile(audio, 'audio-input')
+    const { core } = videoInput
+    const videoInfo = probeSoftwareMedia(core, videoInput.path)
+    const audioInfo = probeSoftwareMedia(core, audioInput.path)
+    const videoTrack = softwareTrack(videoInfo, 'video')
+    const audioTrack = softwareTrack(audioInfo, 'audio')
     if (!videoTrack)
       throw new LocalizedError('视频文件中没有视频轨道。', 'The video file has no video track.')
     if (!audioTrack)
       throw new LocalizedError('音频文件中没有音频轨道。', 'The audio file has no audio track.')
-    const videoDuration =
-      (await videoTrack.computeDuration()) - Math.max(0, await videoTrack.getFirstTimestamp())
-    const audioDuration =
-      (await audioTrack.computeDuration()) - Math.max(0, await audioTrack.getFirstTimestamp())
-    if (
-      ![videoDuration, audioDuration].every((duration) => Number.isFinite(duration) && duration > 0)
-    )
+    const videoDuration = trackDuration(videoInfo, videoTrack)
+    const audioDuration = trackDuration(audioInfo, audioTrack)
+    if (videoDuration === undefined || audioDuration === undefined)
       throw new LocalizedError('无法读取有效的素材时长。', 'Cannot read valid media durations.')
     const duration = values.length === 'audio' ? audioDuration : videoDuration
     if (duration > 3600)
@@ -45,8 +48,7 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
         '输出最长 60 分钟，请先截取素材。',
         'Output is limited to 60 minutes. Trim the media first.',
       )
-    const naturalWidth = await videoTrack.getDisplayWidth()
-    const naturalHeight = await videoTrack.getDisplayHeight()
+    const { width: naturalWidth, height: naturalHeight } = videoSize(videoTrack)
     if (
       !(naturalWidth > 0 && naturalHeight > 0) ||
       naturalWidth > 8192 ||
@@ -59,15 +61,6 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
       )
     const width = Math.ceil(naturalWidth / 2) * 2
     const height = Math.ceil(naturalHeight / 2) * 2
-    videoInput.dispose()
-    audioInput.dispose()
-    videoInput = undefined
-    audioInput = undefined
-
-    status('正在加载本地音视频编解码器…', 'Loading the local media codec…')
-    core = await getFFmpegCore()
-    core.FS.writeFile('video-input', new Uint8Array(await video.arrayBuffer()))
-    core.FS.writeFile('audio-input', new Uint8Array(await audio.arrayBuffer()))
     core.reset()
     core.setTimeout(180000)
     core.setProgress(({ time }) =>
@@ -77,8 +70,8 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
     // Pad first, then trim: either selected duration works for both shorter and
     // longer inputs. Explicit maps discard every original audio track.
     const filter =
-      `[0:v:0]setpts=PTS-STARTPTS,scale=${width}:${height}:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=${duration},trim=duration=${duration},setpts=PTS-STARTPTS[v];` +
-      `[1:a:0]asetpts=PTS-STARTPTS,apad,atrim=duration=${duration},asetpts=PTS-STARTPTS[a]`
+      `[0:${videoTrack.index}]setpts=PTS-STARTPTS,scale=${width}:${height}:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=${duration},trim=duration=${duration},setpts=PTS-STARTPTS[v];` +
+      `[1:${audioTrack.index}]asetpts=PTS-STARTPTS,apad,atrim=duration=${duration},asetpts=PTS-STARTPTS[a]`
     const codecs =
       format === 'mp4'
         ? [
@@ -104,10 +97,7 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
             '10',
             '-cpu-used',
             '4',
-            '-c:a',
-            'libopus',
-            '-b:a',
-            '128k',
+            ...softwareAudioArgs('webm', 128_000, audioTrack.channels),
           ]
     const exit = core.exec(
       '-hide_banner',
@@ -174,15 +164,11 @@ self.onmessage = async ({ data }: MessageEvent<{ values: ToolValues }>) => {
             ),
     })
   } finally {
-    videoInput?.dispose()
-    audioInput?.dispose()
-    core?.reset()
-    for (const path of paths) {
-      try {
-        core?.FS.unlink(path)
-      } catch {
-        /* A failed run may not have created this file. */
-      }
+    if (videoInput) {
+      videoInput.core.reset()
+      removeSoftwareFiles(videoInput.core, 'replaced.mp4', 'replaced.webm')
     }
+    videoInput?.close()
+    audioInput?.close()
   }
 }

@@ -316,8 +316,8 @@ export const builtinTools: ToolDefinition[] = [
     'video-convert',
     ['视频格式转换', 'Video format converter'],
     [
-      '本地转换 MP4、WebM。可用编码取决于浏览器；建议使用新版 Chrome 或 Edge。',
-      'Convert to MP4 or WebM locally. Codec availability depends on your browser; use a recent Chrome or Edge.',
+      '本地转换 MP4、WebM。浏览器无法处理时自动尝试本地软件编解码。',
+      'Convert to MP4 or WebM locally, with a software codec fallback when needed.',
     ],
     ['video'],
     [
@@ -443,8 +443,8 @@ export const builtinTools: ToolDefinition[] = [
     'audio-convert',
     ['音频格式转换', 'Audio format converter'],
     [
-      '转换为 MP3、WAV、FLAC、M4A / AAC 或 OGG / Opus。WAV / FLAC 保存解码后的音质，M4A / OGG 取决于浏览器编码支持。',
-      'Convert to MP3, WAV, FLAC, M4A / AAC or OGG / Opus. WAV / FLAC preserve decoded audio; M4A / OGG require browser encoder support.',
+      '转换为 MP3、WAV、FLAC、M4A / AAC 或 OGG / Opus。浏览器无法处理时自动尝试本地软件编解码。',
+      'Convert to MP3, WAV, FLAC, M4A / AAC or OGG / Opus with a local software codec fallback.',
     ],
     ['audio'],
     [
@@ -659,8 +659,8 @@ export const builtinTools: ToolDefinition[] = [
     'video-frames',
     ['帧提取', 'Extract frames'],
     [
-      '按时间间隔提取视频画面，最多 100 帧，打包为 ZIP。仅支持当前浏览器可播放的视频。',
-      'Extract frames at a time interval and download up to 100 images as a ZIP. The video must be playable in this browser.',
+      '按时间间隔提取视频画面，最多 100 帧，打包为 ZIP。浏览器无法读取时尝试本地软件解码。',
+      'Extract up to 100 images at regular intervals into a ZIP, with a local software decoder fallback.',
     ],
     ['video', 'image'],
     [

@@ -6,31 +6,32 @@ import { runWorker } from './worker-client'
 export async function audioToMidi(values: ToolValues, context: ToolRunContext) {
   const [file] = inputFiles(values, 64)
   status(context, '正在解码音频…', 'Decoding audio…')
-  let decoded: AudioBuffer
+  let mono: AudioBuffer
   try {
     const decoder = new OfflineAudioContext(1, 1, 22050)
-    decoded = await decoder.decodeAudioData(await file.arrayBuffer())
+    const decoded = await decoder.decodeAudioData(await file.arrayBuffer())
+    context.signal.throwIfAborted()
+    if (!Number.isFinite(decoded.duration) || decoded.duration <= 0)
+      throw new LocalizedError('音频时长无效。', 'The audio duration is invalid.')
+    const offline = new OfflineAudioContext(
+      1,
+      Math.max(1, Math.ceil(decoded.duration * 22050)),
+      22050,
+    )
+    const source = offline.createBufferSource()
+    source.buffer = decoded
+    source.connect(offline.destination)
+    source.start()
+    mono = await offline.startRendering()
   } catch {
     context.signal.throwIfAborted()
+    status(context, '正在使用本地软件解码音频…', 'Decoding audio in software…')
     return runWorker(
       new Worker(new URL('./midi.worker.ts', import.meta.url), { type: 'module' }),
       { ...values, mode: 'transcribe', pcm: false },
       context,
     )
   }
-  context.signal.throwIfAborted()
-  if (!Number.isFinite(decoded.duration) || decoded.duration <= 0)
-    throw new LocalizedError('音频时长无效。', 'The audio duration is invalid.')
-  const offline = new OfflineAudioContext(
-    1,
-    Math.max(1, Math.ceil(decoded.duration * 22050)),
-    22050,
-  )
-  const source = offline.createBufferSource()
-  source.buffer = decoded
-  source.connect(offline.destination)
-  source.start()
-  const mono = await offline.startRendering()
   context.signal.throwIfAborted()
   context.onProgress(0.1)
   // Reuse the existing cancellable worker protocol; the PCM is never uploaded.

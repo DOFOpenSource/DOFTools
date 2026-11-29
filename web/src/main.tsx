@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { appBase, redirectToLatestRelease } from './lib/release-channel'
 import './styles.css'
 import './styles/themes.css'
 import './styles/openings.css'
@@ -18,12 +19,15 @@ import './styles/sponsor.css'
 import './styles/game-worlds.css'
 import './styles/handbook.css'
 import './styles/page-transitions.css'
+import './styles/desktop-windows.css'
 import '@fontsource/roboto/latin-400.css'
 import '@fontsource/roboto/latin-500.css'
 
+void redirectToLatestRelease()
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
+    <BrowserRouter basename={appBase.replace(/\/$/, '') || '/'}>
       <App />
     </BrowserRouter>
   </React.StrictMode>,

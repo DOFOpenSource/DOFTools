@@ -3,6 +3,7 @@ import { bilingual, LocalizedError } from '../../lib/locale'
 import type { ToolRunContext, ToolValues } from '../registry'
 import { canvasBlob } from './images'
 import { inputFiles, outputName, status } from './shared'
+import { runWorker } from './worker-client'
 
 function waitFor(video: HTMLVideoElement, event: string, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -37,12 +38,26 @@ function waitFor(video: HTMLVideoElement, event: string, signal: AbortSignal) {
   })
 }
 export async function extractFrames(values: ToolValues, context: ToolRunContext) {
+  try {
+    return await extractInBrowser(values, context)
+  } catch {
+    context.signal.throwIfAborted()
+    return runWorker(
+      new Worker(new URL('./frames.worker.ts', import.meta.url), { type: 'module' }),
+      values,
+      context,
+    )
+  }
+}
+
+async function extractInBrowser(values: ToolValues, context: ToolRunContext) {
   const file = inputFiles(values)[0]
   const url = URL.createObjectURL(file)
   const video = document.createElement('video')
   video.preload = 'auto'
   video.muted = true
   video.playsInline = true
+  const canvas = document.createElement('canvas')
   const zip = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
   try {
     status(context, '正在读取视频…', 'Reading video…')
@@ -59,7 +74,6 @@ export async function extractFrames(values: ToolValues, context: ToolRunContext)
       Number(values.count),
       Math.ceil((video.duration - start) / Number(values.interval)),
     )
-    const canvas = document.createElement('canvas')
     const ratio = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight))
     canvas.width = Math.round(video.videoWidth * ratio)
     canvas.height = Math.round(video.videoHeight * ratio)
@@ -80,7 +94,7 @@ export async function extractFrames(values: ToolValues, context: ToolRunContext)
       }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
       const name = `frame-${String(index + 1).padStart(4, '0')}-${time.toFixed(3)}s.${values.format}`
-      await zip.add(name, new BlobReader(await canvasBlob(canvas, type)), {
+      await zip.add(name, new BlobReader(await canvasBlob(canvas, type, context)), {
         level: 0,
         signal: context.signal,
       })
@@ -91,7 +105,6 @@ export async function extractFrames(values: ToolValues, context: ToolRunContext)
       signal: context.signal,
     })
     const blob = await zip.close()
-    canvas.width = canvas.height = 0
     context.onProgress(1)
     return {
       summary: bilingual(
@@ -101,6 +114,7 @@ export async function extractFrames(values: ToolValues, context: ToolRunContext)
       files: [{ name: outputName(file.name, 'frames.zip'), blob }],
     }
   } finally {
+    canvas.width = canvas.height = 0
     video.pause()
     video.removeAttribute('src')
     video.load()

@@ -56,3 +56,20 @@ export async function latestRelease(joined: boolean, signal: AbortSignal) {
   const [stable, beta] = await Promise.all([read('stable'), joined ? read('beta') : null])
   return beta && (!stable || compareReleases(beta, stable) > 0) ? beta : stable
 }
+
+export async function redirectToLatestRelease() {
+  if (!hasJoinedBeta() || !navigator.onLine) return
+  const release = await latestRelease(true, AbortSignal.timeout(8000))
+  if (
+    !hasJoinedBeta() ||
+    !release ||
+    release.channel === installedRelease.channel ||
+    compareReleases(release, installedRelease) <= 0
+  )
+    return
+
+  const url = new URL(window.location.href)
+  const route = isBetaChannel ? url.pathname.slice(BETA_PATH.length) : url.pathname.slice(1)
+  url.pathname = `${release.channel === 'beta' ? BETA_PATH : '/'}${route}`
+  window.location.replace(url)
+}

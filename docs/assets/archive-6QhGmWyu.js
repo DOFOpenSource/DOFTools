@@ -1,0 +1,1 @@
+import{ae as o}from"./index-BoN08OFt.js";import{r as t}from"./worker-client-D3vV4MqN.js";function n(r,e){return o(r,128),t(new Worker(new URL("/assets/archive.worker-DmnATJHw.js",import.meta.url),{type:"module"}),r,e)}export{n as recoverArchive};

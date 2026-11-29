@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { bilingual, LocalizedError } from '../../lib/locale'
 import type { ToolRunContext, ToolValues } from '../registry'
-import { canvasBlob } from './images'
+import { canvasBlob, loadToolImage } from './images'
 import { bytesBlob, inputFiles, outputName, pause, status } from './shared'
 
 export async function imagesToPdf(values: ToolValues, context: ToolRunContext) {
@@ -15,20 +15,16 @@ export async function imagesToPdf(values: ToolValues, context: ToolRunContext) {
       `正在添加图片 ${index + 1} / ${files.length}`,
       `Adding image ${index + 1} / ${files.length}`,
     )
-    const url = URL.createObjectURL(file)
+    const canvas = document.createElement('canvas')
     try {
-      const image = new Image()
-      image.src = url
-      await image.decode().catch(() => {
-        throw new LocalizedError(`无法读取图片：${file.name}`, `Cannot decode image: ${file.name}`)
-      })
+      const image = await loadToolImage(file, context)
+      context.signal.throwIfAborted()
       if (image.naturalWidth * image.naturalHeight > 40000000)
         throw new LocalizedError(
           '图片不能超过 4000 万像素。',
           'Images must not exceed 40 megapixels.',
         )
       const ratio = Math.min(1, 3200 / Math.max(image.naturalWidth, image.naturalHeight))
-      const canvas = document.createElement('canvas')
       canvas.width = Math.round(image.naturalWidth * ratio)
       canvas.height = Math.round(image.naturalHeight * ratio)
       const ctx = canvas.getContext('2d')!
@@ -36,7 +32,7 @@ export async function imagesToPdf(values: ToolValues, context: ToolRunContext) {
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
       const embedded = await pdf.embedPng(
-        await (await canvasBlob(canvas, 'image/png')).arrayBuffer(),
+        await (await canvasBlob(canvas, 'image/png', context)).arrayBuffer(),
       )
       const landscape = image.naturalWidth > image.naturalHeight
       const [w, h] =
@@ -57,11 +53,10 @@ export async function imagesToPdf(values: ToolValues, context: ToolRunContext) {
         width: embedded.width * scale,
         height: embedded.height * scale,
       })
-      canvas.width = canvas.height = 0
       context.onProgress((index + 1) / (files.length + 1))
       await pause(context.signal)
     } finally {
-      URL.revokeObjectURL(url)
+      canvas.width = canvas.height = 0
     }
   }
   const blob = bytesBlob(await pdf.save(), 'application/pdf')

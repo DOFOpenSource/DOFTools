@@ -12,7 +12,7 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react'
-import { useAppearance, presetFor, type StyleId } from '../lib/appearance'
+import { isDesktopStyle, useAppearance, presetFor, type StyleId } from '../lib/appearance'
 import { PageHeading, PreferenceSwitch, StylePicker, ThemedButton } from '../components/UI'
 import { useLocale } from '../lib/i18n'
 import { styleName, styleOpening } from '../lib/appearance'
@@ -25,7 +25,7 @@ import {
 } from '../lib/download-preferences'
 import { ColorChoices } from '../components/ColorChoices'
 import { ReleaseChannelSettings } from '../components/ReleaseChannelSettings'
-import { releaseVersion } from '../lib/release-channel'
+import { isBetaChannel, releaseVersion } from '../lib/release-channel'
 import type { OrdinaryStyle } from '../lib/theme-colors'
 import {
   clearModelResources,
@@ -201,7 +201,7 @@ export function SettingsPage({
         </div>
         <StylePicker onSelect={onStyle} />
       </section>
-      {!preset.game && (
+      {!preset.game && !isDesktopStyle(style) && (
         <section className="settings-panel appearance-colors">
           <h2>{t('主题色', 'Theme accent')}</h2>
           <div className="settings-row color-settings-row">
@@ -382,7 +382,9 @@ export function SettingsPage({
       <section className="settings-panel resource-settings">
         <h2>
           <Database size={20} />
-          {t('资源与离线使用', 'Resources & offline use')}
+          {isBetaChannel
+            ? t('共用资源与稳定版离线设置', 'Shared resources & stable offline settings')
+            : t('资源与离线使用', 'Resources & offline use')}
         </h2>
         <div className="settings-row">
           <div>
@@ -481,7 +483,7 @@ export function SettingsPage({
               }}
             >
               <RefreshCw size={15} />
-              {t('检查离线资源更新', 'Check for offline resource updates')}
+              {t('检查更新', 'Check for updates')}
             </ThemedButton>
           </div>
           {online &&

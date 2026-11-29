@@ -7,13 +7,10 @@
     <script>
       const beta = '/beta/'
       const { pathname, search, hash } = location
-      const insideBeta = pathname.startsWith(beta)
-      if (pathname === beta) location.replace('/settings')
-      else {
-        const base = insideBeta ? beta : '/'
-        const route = insideBeta ? pathname.slice(beta.length - 1) : pathname
-        location.replace(base + '?__route=' + encodeURIComponent(route + search + hash))
-      }
+      const insideBeta = pathname === '/beta' || pathname.startsWith(beta)
+      const base = insideBeta ? beta : '/'
+      const route = insideBeta ? pathname.slice(beta.length - 1) || '/' : pathname
+      location.replace(base + '?__route=' + encodeURIComponent(route + search + hash))
     </script>
   </head>
   <body></body>
