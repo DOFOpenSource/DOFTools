@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { resolve, sep } from 'node:path'
 import { build } from 'esbuild'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { packageOfflineBundles } from './package-offline-bundles.mjs'
 
-const root = new URL('../../docs/', import.meta.url)
+const outputDirectory = process.argv[2]
+const root = outputDirectory
+  ? pathToFileURL(resolve(outputDirectory) + sep)
+  : new URL('../../docs/', import.meta.url)
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const currentAssets = new Set(
   JSON.parse(await readFile(new URL('asset-history.json', root), 'utf8')).builds[0],

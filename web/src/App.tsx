@@ -34,7 +34,6 @@ import {
   Moon,
   Search,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Sun,
   X,
@@ -63,6 +62,7 @@ import { workspacePages } from './lib/workspace-loader'
 import { PageBoundary } from './components/PageBoundary'
 import { AISessionProvider } from './lib/ai-session'
 import { toolRegistry, ToolWorkspace } from './tools'
+import { VocalProjectFormatGuide } from './tools/VocalProjectFormatGuide'
 import { LocaleProvider, useLocale } from './lib/i18n'
 import { styleName } from './lib/appearance'
 import { LanguageSlider } from './components/LanguageSlider'
@@ -680,22 +680,6 @@ function Application() {
           <span>{t('设置与外观', 'Settings & appearance')}</span>
         </NavLink>
       </nav>
-      <div className="sidebar-style-note">
-        <span className="status-dot" />
-        <span>{styleName(style, locale)}</span>
-        <span>{mode === 'light' ? 'LIGHT' : 'DARK'}</span>
-      </div>
-      <div className="sidebar-bottom">
-        <div className="sidebar-privacy">
-          <ShieldCheck size={19} />
-          <div>
-            <strong>{t('你的空间，在本地', 'Your workspace, on your device')}</strong>
-            <small>
-              {t('无需账号，偏好保存在浏览器。', 'No account. Preferences stay in your browser.')}
-            </small>
-          </div>
-        </div>
-      </div>
     </aside>
   )
   const sponsor = () => {
@@ -742,6 +726,8 @@ function Application() {
         />
       ) : program === 'overview' ? (
         <Dashboard pinned={pinned} />
+      ) : program === 'vocal-project-formats' ? (
+        <VocalProjectFormatGuide />
       ) : program === 'help' ? (
         <section className="desktop-help">
           <ToolboxMark className="help-logo" />

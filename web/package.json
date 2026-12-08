@@ -1,7 +1,7 @@
 {
   "name": "fufu-toolbox",
   "private": true,
-  "version": "26.2.18",
+  "version": "26.1.9",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -41,6 +41,7 @@
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.554.0",
     "mediabunny": "^1.66.0",
+    "midi-file": "1.2.4",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pptxgenjs": "^4.0.1",

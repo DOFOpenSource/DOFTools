@@ -18,7 +18,8 @@ async function size(directory, omitted = new Set()) {
 async function pruneOldestBuild(root, betaAssets) {
   const historyPath = new URL('asset-history.json', root)
   const history = JSON.parse(await readFile(historyPath, 'utf8'))
-  if (history.builds.length < 4) return
+  // Keep the current build and at least one previous build.
+  if (history.builds.length <= 2) return false
   const oldest = history.builds.pop()
   const retained = new Set([...history.builds.flat(), ...betaAssets])
   const retired = oldest.filter((name) => !retained.has(name))
@@ -27,6 +28,7 @@ async function pruneOldestBuild(root, betaAssets) {
   for (const name of retired) await unlink(new URL(`assets/${name}`, root))
   await writeFile(historyPath, JSON.stringify(history, null, 2) + '\n')
   console.log(`Retired ${retired.length} files from the oldest build to fit the offline runtime`)
+  return true
 }
 
 export async function packageOfflineBundles(root, resources) {
@@ -118,8 +120,7 @@ export async function packageOfflineBundles(root, resources) {
     .filter(priority)
     .reduce((sum, { bytes }) => sum + bytes.length, 0)
   let remaining = await availableSpace()
-  if (remaining < requiredBytes) {
-    await pruneOldestBuild(root, beta?.assets ?? [])
+  while (remaining < requiredBytes && (await pruneOldestBuild(root, beta?.assets ?? []))) {
     remaining = await availableSpace()
   }
   if (remaining < requiredBytes)

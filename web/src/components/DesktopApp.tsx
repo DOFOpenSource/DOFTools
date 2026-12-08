@@ -3,6 +3,7 @@ import { CircleHelp, FolderOpen, Grid3X3, House, SearchX, Settings, Sparkles } f
 import { useAppearance, type StyleId } from '../lib/appearance'
 import { bilingual } from '../lib/locale'
 import { toolRegistry, type ToolDefinition } from '../tools/registry'
+import { vocalProjectHelpTitle } from '../tools/vocal-project-formats'
 import { ToolIcon } from './ToolIcon'
 
 export const desktopPrograms = {
@@ -11,6 +12,7 @@ export const desktopPrograms = {
   ai: { title: bilingual('AI 助手', 'AI Assistant'), icon: Sparkles },
   overview: { title: bilingual('工具箱概览', 'Toolbox Overview'), icon: House },
   help: { title: bilingual('帮助', 'Help'), icon: CircleHelp },
+  'vocal-project-formats': { title: vocalProjectHelpTitle, icon: CircleHelp },
   missing: { title: bilingual('页面未找到', 'Page not found'), icon: SearchX },
 } as const
 

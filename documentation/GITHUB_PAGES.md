@@ -23,7 +23,7 @@
 
 稳定版从 `main:/docs` 发布。设置默认读取 `/channel.json`；主动加入测试后才额外读取 `/beta/channel.json`，同号优先稳定版。联网打开页面时，若另一渠道更新则自动跳转，保留站内路径、查询参数和锚点。Beta 为 Pre-release，页面需要联网；两条渠道均会自动增量更新已启用的稳定版离线资源，模型和运行时共用。
 
-26.2.18 已包含 26.2.17 Beta 的桌面窗口主题。当前没有更新的 Beta，`/beta/` 的入口转向稳定站点，保留原路由、查询与锚点；上一份 Beta 清单标记 `active: false`，仅用于保留已打开页面所依赖的哈希资源。无独立 Beta 时，不为第二套页面预留空间。下次发布独立 Beta 前，如空间不足，可先重新启用预留并打包稳定版离线资源，再用 `stage-beta.mjs` 覆盖 Beta 入口和清单。
+26.2.18 起，正式版包含桌面窗口主题。当前 Beta 已暂停，`/beta/` 的入口转向稳定站点，保留原路由、查询与锚点。暂停清单标记 `active: false`，用 `previousVersion` 记录历史版本、不参与更新比较，仍保留已打开页面所依赖的哈希资源。无独立 Beta 时，不为第二套页面预留空间。下次发布独立 Beta 前，如空间不足，可先重新启用预留并打包稳定版离线资源，再用 `stage-beta.mjs` 覆盖 Beta 入口和清单。
 
 在仓库根目录执行：
 
@@ -40,7 +40,7 @@ npm run preview
 
 同时提交 `web/` 中修改的源文件和重建后的 `docs/` 网页资源，然后推送 `main`。不要提交 `node_modules`、开发用的原始权重或测试输出。阿里云 ESA 的备用网址使用 `npm --prefix web run build:esa`，详见 [ESA 部署说明](ALIYUN_ESA.md)。
 
-构建通过 `scripts/retain-assets.ts` 和 `docs/asset-history.json` 保留最近三次历史构建的完整哈希资源列表及依赖。空间不足以打包完整离线 AI 运行时时，只淘汰最旧的一组，保留当前版、前两次正式构建及在线 Beta 资产。重复构建相同资源不推进历史；`pages:check` 将保留资源一并计入站点大小。
+构建通过 `scripts/retain-assets.ts` 和 `docs/asset-history.json` 优先保留最近三次历史构建的完整哈希资源列表及依赖。空间不足以打包完整离线 AI 运行时时，从最旧的历史构建逐一淘汰；当前版、紧邻的上一版和 Beta 清单引用的资产始终保留。重复构建相同资源不推进历史；`pages:check` 将保留资源一并计入站点大小。`node scripts/package-offline.mjs <构建目录>` 可单独为指定 Vite 产物生成离线清单，省略目录时仍写入 `docs/`。
 
 后续客户端复用同一份网页，壳工程独立维护。移动端沿用无 AI 的导航与向导，可在打包时排除模型权重。
 

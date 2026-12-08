@@ -307,7 +307,7 @@
   font-size: 12px;
 }
 
-.desktop-catalog-row:hover,
+:where([data-hover-enabled]) .desktop-catalog-row:hover,
 .desktop-catalog-row[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -546,11 +546,11 @@
   place-items: center;
 }
 
-.desktop-window-controls button:hover {
+:where([data-hover-enabled]) .desktop-window-controls button:hover {
   background: var(--hover);
 }
 
-.desktop-window-controls button[data-action='close']:hover {
+:where([data-hover-enabled]) .desktop-window-controls button[data-action='close']:hover {
   background: #bf3337;
   color: #fff;
 }
@@ -598,11 +598,14 @@
   width: 10px;
   height: 10px;
 }
-[data-style='macos'] .desktop-window-controls:not(:hover) button:not(:focus-visible) svg {
+:where([data-hover-enabled])[data-style='macos']
+  .desktop-window-controls:not(:hover)
+  button:not(:focus-visible)
+  svg {
   opacity: 0;
 }
 
-[data-style='macos'] .desktop-window-controls button:hover {
+:where([data-hover-enabled])[data-style='macos'] .desktop-window-controls button:hover {
   background: var(--light-color);
   color: #201b19;
 }
@@ -616,7 +619,7 @@
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
-[data-style='linux'] .desktop-window-controls button:hover {
+:where([data-hover-enabled])[data-style='linux'] .desktop-window-controls button:hover {
   background: var(--soft-green);
 }
 
@@ -801,9 +804,9 @@
   white-space: nowrap;
 }
 
-.desktop-panel-button:hover,
+:where([data-hover-enabled]) .desktop-panel-button:hover,
 .desktop-panel-button[aria-expanded='true'],
-.desktop-task:hover,
+:where([data-hover-enabled]) .desktop-task:hover,
 .desktop-task[aria-pressed='true'],
 .desktop-task[aria-expanded='true'] {
   background: color-mix(in srgb, currentColor 13%, transparent);
@@ -949,7 +952,7 @@
   border-left: 1px solid transparent;
 }
 
-.desktop-show-strip:hover,
+:where([data-hover-enabled]) .desktop-show-strip:hover,
 .desktop-show-strip:focus-visible {
   border-color: currentColor;
   background: color-mix(in srgb, currentColor 10%, transparent);
@@ -1115,7 +1118,7 @@
   -webkit-line-clamp: 2;
 }
 
-.desktop-app-tile:hover,
+:where([data-hover-enabled]) .desktop-app-tile:hover,
 .desktop-app-tile:focus-visible {
   border-color: color-mix(in srgb, currentColor 20%, transparent);
   background: color-mix(in srgb, currentColor 11%, transparent);
@@ -1218,7 +1221,7 @@
   text-align: left;
 }
 
-.desktop-popup
+:where([data-hover-enabled]) .desktop-popup
   :is(.desktop-menu-commands, .desktop-window-menu-list, .desktop-system-content)
   > button:hover:not(:disabled),
 .desktop-popup button[aria-current='true'] {
@@ -1325,7 +1328,7 @@
   border-radius: 4px;
 }
 
-.desktop-launch-footer > button:hover {
+:where([data-hover-enabled]) .desktop-launch-footer > button:hover {
   background: var(--soft-green);
 }
 

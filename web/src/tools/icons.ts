@@ -14,6 +14,7 @@ import {
   Images,
   Music2,
   KeyRound,
+  MicVocal,
   Piano,
   Share2,
   Video,
@@ -23,6 +24,7 @@ import {
 // Built-in IDs are checked against this map when their definitions are created.
 export const builtinToolIcons = {
   'kugou-decrypt': KeyRound,
+  'vocal-project-convert': MicVocal,
   'image-compress': ImageDown,
   'video-compress': FileVideo2,
   'image-convert': Images,

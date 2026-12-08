@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAppearance } from '../lib/appearance'
+import { useHoverEnabled } from '../lib/hover'
 import { useLocale } from '../lib/i18n'
 import { useOnlineStatus } from '../lib/offline'
 import { isStringArray, useStoredState } from '../lib/storage'
@@ -68,7 +69,13 @@ type MenuId =
   | `app:${string}`
   | `task:${string}`
   | `title:${number}`
-type Menu = { id: MenuId; anchor: number; top: boolean; point?: { x: number; y: number } }
+type Menu = {
+  id: MenuId
+  anchor: number
+  top: boolean
+  point?: { x: number; y: number }
+  desktopShortcut?: boolean
+}
 type AppGroup = { app: DesktopApp; windows: DesktopWindow[] }
 
 function DesktopClock({
@@ -115,6 +122,7 @@ function DesktopChrome({
 }) {
   const { t, resolve, brand } = useLocale()
   const { style, mode, setMode } = useAppearance()
+  const hoverEnabled = useHoverEnabled()
   const online = useOnlineStatus()
   const mac = style === 'macos'
   const linux = style === 'linux'
@@ -244,7 +252,8 @@ function DesktopChrome({
       }
       const frame = titlebar?.closest<HTMLElement>('[data-desktop-window]')
       const appKey = app?.dataset.desktopApp
-      if (appKey && app?.closest('.desktop-shortcuts')) setSelectedShortcut(appKey)
+      const desktopShortcut = !!app?.closest('.desktop-shortcuts')
+      if (appKey && desktopShortcut) setSelectedShortcut(appKey)
       const id: MenuId = frame
         ? `title:${Number(frame.dataset.desktopWindow)}`
         : task?.dataset.taskApp
@@ -262,7 +271,7 @@ function DesktopChrome({
       const atPointer = event.clientX !== 0 || event.clientY !== 0
       const x = (atPointer ? event.clientX : origin.left + origin.width / 2) - area.left
       const y = (atPointer ? event.clientY : origin.bottom) - area.top
-      setMenu({ id, anchor: x, top: false, point: { x, y } })
+      setMenu({ id, anchor: x, top: false, point: { x, y }, desktopShortcut })
     }
     const clearSelection = (event: PointerEvent) => {
       if (
@@ -380,13 +389,14 @@ function DesktopChrome({
 
   const appTile = (app: DesktopApp, shortcut = false) => {
     const key = desktopAppKey(app)
+    const label = appLabel(app)
     return (
       <button
         type="button"
         key={key}
         className="desktop-app-tile"
         aria-pressed={shortcut ? selectedShortcut === key : undefined}
-        title={appLabel(app)}
+        title={hoverEnabled ? label : undefined}
         {...desktopAppDragProps(app)}
         onClick={(event) => {
           if (shortcut) setSelectedShortcut(key)
@@ -396,7 +406,7 @@ function DesktopChrome({
         onDoubleClick={shortcut ? () => launch(app) : undefined}
       >
         <DesktopAppGlyph app={app} />
-        <span>{appLabel(app)}</span>
+        <span>{label}</span>
       </button>
     )
   }
@@ -406,7 +416,7 @@ function DesktopChrome({
       className={`desktop-panel-button ${className}`}
       aria-expanded={menu?.id === id}
       aria-label={label}
-      title={label}
+      title={hoverEnabled ? label : undefined}
       data-desktop-launch={id === 'launcher' ? '' : undefined}
       onClick={(event) => openMenu(id, event.currentTarget)}
     >
@@ -571,6 +581,7 @@ function DesktopChrome({
             {visibleGroups.map(([key, group]) => {
               const { app, windows: running } = group
               const label = appLabel(app)
+              const tooltip = running.length > 1 ? `${label} (${running.length})` : label
               const foreground = running.some((item) => item.id === active?.id)
               const panelId = `task:${key}` as const
               return (
@@ -578,7 +589,7 @@ function DesktopChrome({
                   type="button"
                   key={key}
                   className="desktop-task"
-                  title={running.length > 1 ? `${label} (${running.length})` : label}
+                  title={hoverEnabled ? tooltip : undefined}
                   aria-label={
                     running.length > 1
                       ? t('{app}，{count} 个窗口', '{app}, {count} windows', {
@@ -605,7 +616,7 @@ function DesktopChrome({
                 className="desktop-task desktop-task-overflow"
                 aria-label={moreLabel}
                 aria-expanded={menu?.id === 'overflow'}
-                title={moreLabel}
+                title={hoverEnabled ? moreLabel : undefined}
                 onClick={(event) => openMenu('overflow', event.currentTarget)}
               >
                 <Ellipsis size={20} />
@@ -626,7 +637,7 @@ function DesktopChrome({
             <button
               type="button"
               className="desktop-show-strip"
-              title={showDesktopLabel}
+              title={hoverEnabled ? showDesktopLabel : undefined}
               aria-label={showDesktopLabel}
               onClick={toggleDesktop}
             />
@@ -707,7 +718,7 @@ function DesktopChrome({
                     <button
                       type="button"
                       onClick={() => launch(programApp('settings'))}
-                      title={t('设置', 'Settings')}
+                      title={hoverEnabled ? t('设置', 'Settings') : undefined}
                       aria-label={t('设置', 'Settings')}
                     >
                       <Settings size={19} />
@@ -866,7 +877,8 @@ function DesktopChrome({
                   <FolderOpen size={16} />
                   {t('打开', 'Open')}
                 </button>
-                {pinCommand(shortcutMenu)}
+                {(!menu.desktopShortcut || !taskPins.includes(desktopAppKey(shortcutMenu))) &&
+                  pinCommand(shortcutMenu)}
               </div>
             ) : taskMenu ? (
               <>

@@ -12,17 +12,21 @@ import {
   type ToolResult,
   type ToolValues,
 } from './registry'
+import { VocalProjectHelpButton } from './VocalProjectFormatGuide'
+import { vocalProjectToolId } from './vocal-project-formats'
 
 export function ToolFields({
   fields,
   values,
   onValueChange,
   disabled,
+  selectLabelActions,
 }: {
   fields: readonly ToolField[]
   values: ToolValues
   onValueChange: (values: ToolValues) => void
   disabled?: boolean
+  selectLabelActions?: Readonly<Record<string, ReactNode>>
 }) {
   const { resolve } = useLocale()
   return (
@@ -66,6 +70,7 @@ export function ToolFields({
             control = (
               <ToolUI.Select
                 {...common}
+                labelAction={selectLabelActions?.[field.name]}
                 options={field.options.map((option) => ({
                   value: option.value,
                   label: resolve(option.label),
@@ -115,6 +120,7 @@ export function ToolFields({
               <ToolUI.FilePicker
                 {...common}
                 accept={field.accept}
+                fileTypeDescription={field.fileTypeDescription && resolve(field.fileTypeDescription)}
                 multiple={field.multiple}
                 value={Array.isArray(value) ? value : []}
                 onValueChange={update}
@@ -132,10 +138,12 @@ export function ToolWorkspace({
   tool,
   navigation,
   compact = false,
+  onOpenVocalProjectFormats,
 }: {
   tool: ToolDefinition
   navigation?: ReactNode
   compact?: boolean
+  onOpenVocalProjectFormats?: () => void
 }) {
   const { t, resolve, locale } = useLocale()
   const { style } = useAppearance()
@@ -226,6 +234,10 @@ export function ToolWorkspace({
           </div>
         )}
   </>)
+  const isVocalProject = tool.id === vocalProjectToolId
+  const formatHelp = isVocalProject ? (
+    <VocalProjectHelpButton openWindow={onOpenVocalProjectFormats} busy={busy} />
+  ) : null
   const input = (
     <>
       {navigation}
@@ -236,6 +248,7 @@ export function ToolWorkspace({
             values={values}
             onValueChange={setValues}
             disabled={busy}
+            selectLabelActions={formatHelp ? { format: formatHelp } : undefined}
           />
           {busy && (
             <ToolUI.Progress
@@ -244,7 +257,10 @@ export function ToolWorkspace({
             />
           )}
           {error && (
-            <p className="error-message" role="alert">
+            <p
+              className={`error-message${isVocalProject ? ' vocal-project-error' : ''}`}
+              role="alert"
+            >
               {resolve(error)}
             </p>
           )}

@@ -23,7 +23,7 @@ export type ToolField = BaseField &
     | { type: 'number' | 'slider'; min?: number; max?: number; step?: number }
     | { type: 'select'; options: readonly ToolOption[] }
     | { type: 'checkbox' | 'switch' }
-    | { type: 'files'; accept?: string; multiple?: boolean }
+    | { type: 'files'; accept?: string; multiple?: boolean; fileTypeDescription?: LocalizedText }
   )
 export type ToolValues = Record<string, string | number | boolean | File[]>
 export interface ToolResult {
@@ -66,7 +66,6 @@ export class ToolRegistry {
   register(tool: ToolDefinition) {
     if (
       !Array.isArray(tool.tags) ||
-      !tool.tags.length ||
       tool.tags.some((tag) => !isToolTag(tag)) ||
       new Set(tool.tags).size !== tool.tags.length
     )
@@ -80,6 +79,8 @@ export class ToolRegistry {
       assertLocalized(field.label)
       if (field.help) assertLocalized(field.help)
       if ('placeholder' in field && field.placeholder) assertLocalized(field.placeholder)
+      if (field.type === 'files' && field.fileTypeDescription)
+        assertLocalized(field.fileTypeDescription)
       if (field.type === 'select') for (const option of field.options) assertLocalized(option.label)
     }
     if (tool.ai) assertLocalized(tool.ai.description)
@@ -101,7 +102,7 @@ export class ToolRegistry {
       this.aiValidators.set(tool.id, this.ajv.compile(tool.ai.parameters))
     }
     this.validators.set(tool.id, validator)
-    this.tools.set(tool.id, tool)
+    this.tools.set(tool.id, tool.tags.length ? tool : { ...tool, tags: ['other'] })
     return () => {
       this.tools.delete(tool.id)
       this.validators.delete(tool.id)

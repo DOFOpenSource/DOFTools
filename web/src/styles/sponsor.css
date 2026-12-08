@@ -10,7 +10,7 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.sponsor-trigger:hover {
+:where([data-hover-enabled]) .sponsor-trigger:hover {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 .sponsor-trigger:focus-visible {

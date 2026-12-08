@@ -267,7 +267,7 @@
   padding: 24px;
   gap: 16px;
 }
-[data-style='material'] .category-card:hover {
+:where([data-hover-enabled])[data-style='material'] .category-card:hover {
   background: var(--md-sys-color-surface-container-high);
   transform: none;
 }

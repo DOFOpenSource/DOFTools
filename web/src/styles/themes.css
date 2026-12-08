@@ -150,7 +150,7 @@
   box-shadow: 3px 3px 0 var(--line);
   border-radius: 2px;
 }
-[data-style='zenless'] .category-card:hover {
+:where([data-hover-enabled])[data-style='zenless'] .category-card:hover {
   box-shadow: 5px 5px 0 var(--text);
 }
 [data-style='zenless'] .category-card h3 {
@@ -256,7 +256,7 @@
   color: #222;
   border-color: #b2ae00;
 }
-[data-style='endfield'] .hero-copy .button:hover {
+:where([data-hover-enabled])[data-style='endfield'] .hero-copy .button:hover {
   background: #ffff78;
 }
 [data-style='endfield'] .home-style-banner {
@@ -269,7 +269,7 @@
   opacity: 0.65;
   font-size: 9px;
 }
-[data-style='endfield'] .category-card:hover {
+:where([data-hover-enabled])[data-style='endfield'] .category-card:hover {
   border-color: var(--secondary);
   background: var(--hover);
 }

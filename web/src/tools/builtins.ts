@@ -4,8 +4,14 @@ import { midiAudioAccept, midiAudioFormats } from './processors/midi-formats'
 import { prepareToolResources } from '../lib/offline'
 import { builtinToolIcons } from './icons'
 import { runBatch } from './processors/batch'
+import {
+  vocalProjectAccept,
+  vocalProjectMaxMiB,
+  vocalProjectTargetOptions,
+  vocalProjectToolId,
+} from './vocal-project-formats'
 
-const files = (accept: string, multiple = false): ToolField => ({
+const files = (accept: string, multiple = false): Extract<ToolField, { type: 'files' }> => ({
   type: 'files',
   name: 'files',
   label: b('选择文件', 'Choose files'),
@@ -157,6 +163,27 @@ export const builtinTools: ToolDefinition[] = [
     ],
     { files: [], keyFiles: [], ekey: '' },
     async (values, context) => (await import('./processors/kugou')).decryptKugou(values, context),
+  ),
+  define(
+    vocalProjectToolId,
+    ['虚拟歌姬项目转换', 'Vocal project converter'],
+    [
+      '在本地转换歌唱轨、音符、歌词和兼容的演唱参数。输出为 VPR 时自动保留可转换的内嵌伴奏。',
+      'Convert singing tracks, notes, lyrics and compatible vocal parameters locally. VPR output automatically keeps compatible embedded backing audio.',
+    ],
+    [],
+    [
+      {
+        ...files(vocalProjectAccept),
+        label: b('项目文件', 'Project file'),
+        fileTypeDescription: b('项目文件', 'Project files'),
+        help: b(`单个文件，最大 ${vocalProjectMaxMiB} MiB。`, `One file, up to ${vocalProjectMaxMiB} MiB.`),
+      },
+      { type: 'select', name: 'format', label: b('目标格式', 'Target format'), options: vocalProjectTargetOptions },
+    ],
+    { files: [], format: 'ustx' },
+    async (values, context) =>
+      (await import('./processors/vocal-project')).convertVocalProject(values, context),
   ),
   define(
     'image-compress',

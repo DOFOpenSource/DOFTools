@@ -1,3 +1,5 @@
+import { vocalProjectReaders, vocalProjectToolId } from '../tools/vocal-project-formats'
+
 const replacements: [RegExp, string][] = [
   [/jpeg/g, 'jpg'],
   [/powerpoint|\bppt\b/g, 'pptx'],
@@ -79,6 +81,10 @@ export const toolSearchAliases: Record<string, string> = {
     'audio convert midi transcription mp3 wav flac m4a aac alac ogg opus webm aiff aif wma piano notes melody 音频转MIDI 音乐 旋律 和弦',
   'midi-audio':
     'midi convert audio mid mp3 wav flac m4a aac alac ogg opus webm aiff aif wma synth render MIDI转音频 合成',
+  [vocalProjectToolId]: [
+    'virtual singer vocal synth 歌姬工程 歌姬项目 歌声合成',
+    ...vocalProjectReaders.map(({ extensions, software }) => `${extensions.join(' ')} ${software}`),
+  ].join(' '),
   'share-link':
     'cloud drive share link parse resolver yunx lanzou ilanzou anonymous 网盘 链接 解析 提取码 蓝奏 优享 免登录 云析',
   'social-link':

@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { HoverProvider } from './lib/hover'
 import { appBase, redirectToLatestRelease } from './lib/release-channel'
 import './styles.css'
 import './styles/themes.css'
@@ -28,7 +29,9 @@ void redirectToLatestRelease()
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter basename={appBase.replace(/\/$/, '') || '/'}>
-      <App />
+      <HoverProvider>
+        <App />
+      </HoverProvider>
     </BrowserRouter>
   </React.StrictMode>,
 )

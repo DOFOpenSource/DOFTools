@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -415,21 +416,34 @@ export function Checkbox({
     </div>
   )
 }
+type OpenFilePicker = (options: {
+  multiple: boolean
+  types: { description: string; accept: Record<string, string[]> }[]
+}) => Promise<FileSystemFileHandle[]>
+
 export function FilePicker({
   label,
   value,
   onValueChange,
   accept,
+  fileTypeDescription,
   multiple = false,
   disabled,
   help,
   error,
-}: ValueControlProps<File[]> & { accept?: string; multiple?: boolean }) {
+}: ValueControlProps<File[]> & {
+  accept?: string
+  multiple?: boolean
+  fileTypeDescription?: string
+}) {
   const { t } = useLocale(),
     input = useRef<HTMLInputElement>(null),
     id = useId()
-  const choose = (files: FileList | null) => {
+  const [picking, setPicking] = useState(false)
+  const [readFailed, setReadFailed] = useState(false)
+  const choose = (files: FileList | File[] | null) => {
     if (!disabled && files?.length) {
+      setReadFailed(false)
       const selected = [...files]
       if (!multiple) onValueChange(selected.slice(0, 1))
       else {
@@ -445,8 +459,59 @@ export function FilePicker({
       }
     }
   }
+  const latestChoose = useRef(choose)
+  useLayoutEffect(() => {
+    latestChoose.current = choose
+  })
+  const openPicker = async () => {
+    const fallback = input.current
+    if (!fallback || disabled || picking) return
+    const picker = window as Window & { showOpenFilePicker?: OpenFilePicker }
+    const extensions = accept?.split(',').map((extension) => extension.trim())
+    if (
+      !window.isSecureContext ||
+      !fileTypeDescription ||
+      !extensions?.length ||
+      extensions.some((extension) => !/^\.[a-z0-9]{1,15}$/i.test(extension)) ||
+      typeof picker.showOpenFilePicker !== 'function'
+    ) {
+      fallback.click()
+      return
+    }
+    setPicking(true)
+    setReadFailed(false)
+    try {
+      let handles
+      try {
+        handles = await picker.showOpenFilePicker({
+          multiple,
+          types: [
+            { description: fileTypeDescription, accept: { 'application/octet-stream': extensions } },
+          ],
+        })
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError') && fallback.isConnected)
+          fallback.click()
+        return
+      }
+      const selected = await Promise.all(handles.map((handle) => handle.getFile()))
+      if (fallback.isConnected) latestChoose.current(selected)
+    } catch {
+      if (fallback.isConnected) setReadFailed(true)
+    } finally {
+      if (fallback.isConnected) setPicking(false)
+    }
+  }
   return (
-    <ControlFrame {...{ label, id, help, error }}>
+    <ControlFrame
+      {...{ label, id, help }}
+      error={
+        error ||
+        (readFailed
+          ? t('无法读取所选文件，请重新选择。', 'Could not read the selected file. Choose it again.')
+          : undefined)
+      }
+    >
       <div
         className="ui-file-picker"
         onDragOver={(event) => event.preventDefault()}
@@ -469,7 +534,12 @@ export function FilePicker({
             event.target.value = ''
           }}
         />
-        <Button variant="secondary" disabled={disabled} onClick={() => input.current?.click()}>
+        <Button
+          variant="secondary"
+          disabled={disabled}
+          aria-busy={picking || undefined}
+          onClick={openPicker}
+        >
           <Upload size={16} />
           {label}
         </Button>

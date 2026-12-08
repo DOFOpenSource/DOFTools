@@ -397,7 +397,8 @@
   border-block: 1px dashed color-mix(in srgb, var(--bookmark-tint) 55%, var(--book-paper));
   pointer-events: none;
 }
-[data-style='genshin'] .sidebar .nav-item:is(:hover, :focus-visible) {
+:where([data-hover-enabled])[data-style='genshin'] .sidebar .nav-item:hover,
+[data-style='genshin'] .sidebar .nav-item:focus-visible {
   transform: translateX(6px);
 }
 [data-style='genshin'] .sidebar .nav-item.active {
@@ -405,7 +406,8 @@
   transform: translateX(-12px);
   filter: drop-shadow(1px 3px 2px #0004);
 }
-[data-style='genshin'] .sidebar .nav-item:is(.active, :hover)::before {
+:where([data-hover-enabled])[data-style='genshin'] .sidebar .nav-item:hover::before,
+[data-style='genshin'] .sidebar .nav-item.active::before {
   background:
     linear-gradient(180deg, #fff3, transparent 20%, #0002 90%),
     repeating-linear-gradient(0deg, #fff1 0 1px, transparent 1px 3px),
@@ -462,8 +464,8 @@
   gap: 0;
   transition: transform 180ms ease;
 }
-[data-style='genshin'] .pinned-tool-row:has(.nav-item:is(:hover, :focus-visible)),
-[data-style='genshin'] .pinned-tool-row:focus-within {
+:where([data-hover-enabled])[data-style='genshin'] .pinned-tool-row:has(.nav-item:hover),
+[data-style='genshin'] .pinned-tool-row:has(:focus-visible) {
   transform: translateX(6px);
 }
 [data-style='genshin'] .pinned-tool-row:has(.nav-item.active) {
@@ -475,7 +477,8 @@
   z-index: auto;
   transform: none;
 }
-[data-style='genshin'] .sidebar .pinned-tool-row .nav-item:is(.active, :hover, :focus-visible) {
+:where([data-hover-enabled])[data-style='genshin'] .sidebar .pinned-tool-row .nav-item:hover,
+[data-style='genshin'] .sidebar .pinned-tool-row .nav-item:is(.active, :focus-visible) {
   transform: none;
 }
 [data-style='genshin'] .pinned-tool-row .nav-item > span {
@@ -489,31 +492,6 @@
   height: 28px;
   padding: 3px;
   z-index: 2;
-}
-[data-style='genshin'] .sidebar-style-note {
-  position: relative;
-  z-index: 2;
-  margin: 12px 10px 12px 46px;
-  font-size: 9px;
-}
-[data-style='genshin'] .sidebar-style-note > :last-child {
-  display: none;
-}
-[data-style='genshin'] .sidebar-bottom {
-  padding: 0;
-}
-[data-style='genshin'] .sidebar-privacy {
-  position: relative;
-  z-index: 2;
-  margin: 0 10px 6px 46px;
-  padding: 12px 0;
-  gap: 7px;
-}
-[data-style='genshin'] .sidebar-privacy small {
-  display: none;
-}
-[data-style='genshin'] .sidebar-privacy strong {
-  font-size: 9px;
 }
 [data-style='genshin'] .pinned-tools-empty {
   position: relative;
@@ -676,9 +654,6 @@
   [data-style='genshin'] .sidebar .nav-item,
   [data-style='genshin'] .pinned-tool-row {
     filter: drop-shadow(0 4px 3px #0004);
-  }
-  [data-style='genshin'] .sidebar-bottom {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

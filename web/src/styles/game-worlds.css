@@ -495,7 +495,7 @@
   padding: 7px 10px;
   border-bottom: 1px solid var(--line);
 }
-[data-style='genshin'] .game-tag-link:hover {
+:where([data-hover-enabled])[data-style='genshin'] .game-tag-link:hover {
   background: var(--hover);
 }
 [data-style='genshin'] .game-tag-icon {
@@ -529,7 +529,7 @@
   box-shadow: none;
   background: transparent;
 }
-[data-style='genshin'] .game-tool-link:hover {
+:where([data-hover-enabled])[data-style='genshin'] .game-tool-link:hover {
   background: var(--hover);
 }
 [data-style='genshin'] .game-tool-top {
@@ -814,7 +814,7 @@
   padding: 6px 12px;
   box-shadow: 3px 3px 0 var(--line);
 }
-[data-style='zenless'] .game-tag-link:hover {
+:where([data-hover-enabled])[data-style='zenless'] .game-tag-link:hover {
   background: var(--soft-green);
 }
 [data-style='zenless'] .game-tag-icon {
@@ -844,7 +844,7 @@
   border-radius: 2px;
   box-shadow: 4px 4px 0 var(--text);
 }
-[data-style='zenless'] .game-tool-link:hover {
+:where([data-hover-enabled])[data-style='zenless'] .game-tool-link:hover {
   background: var(--soft-green);
   box-shadow: 5px 5px 0 var(--text);
 }
@@ -1092,7 +1092,7 @@
   gap: 11px;
   border-bottom: 1px solid var(--line);
 }
-[data-style='endfield'] .game-tag-link:hover {
+:where([data-hover-enabled])[data-style='endfield'] .game-tag-link:hover {
   background: var(--soft-green);
 }
 [data-style='endfield'] .game-tag-icon {
@@ -1120,7 +1120,7 @@
   border-width: 0 0 9px 9px;
   border-color: transparent transparent #fffa00 transparent;
 }
-[data-style='endfield'] .game-tool-link:hover {
+:where([data-hover-enabled])[data-style='endfield'] .game-tool-link:hover {
   border-color: var(--text);
   background: var(--hover);
 }
@@ -1262,6 +1262,11 @@
   background: #fffa00;
   color: #242424;
   border-color: #242424;
+}
+:where([data-hover-enabled])[data-style='endfield']
+  :is(.button, .ui-button):not(.secondary, :disabled):hover {
+  background: #242424;
+  color: #fff;
 }
 [data-style='endfield'] :is(.button, .ui-button)::after {
   content: '';
@@ -1438,7 +1443,7 @@
   background: var(--bg);
   text-align: center;
 }
-[data-style='minecraft'] .game-tag-link:hover {
+:where([data-hover-enabled])[data-style='minecraft'] .game-tag-link:hover {
   background: var(--soft-green);
   border-color: var(--accent);
 }
@@ -1466,7 +1471,7 @@
   box-shadow: 4px 4px 0 #0002;
   padding: 20px;
 }
-[data-style='minecraft'] .game-tool-link:hover {
+:where([data-hover-enabled])[data-style='minecraft'] .game-tool-link:hover {
   border-color: var(--accent);
 }
 [data-style='minecraft'] .game-tool-icon {

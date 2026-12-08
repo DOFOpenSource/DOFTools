@@ -19,10 +19,20 @@ textarea {
   gap: 8px;
   min-width: 0;
 }
-.ui-field > label {
+.ui-field > label,
+.ui-field-label-row > label {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+}
+.ui-field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-field-label-row > label {
+  overflow-wrap: anywhere;
 }
 .ui-field > small,
 .ui-checkbox > small,
@@ -154,7 +164,7 @@ textarea {
   border-left: 1px solid var(--line);
   cursor: pointer;
 }
-.ui-number-step:hover:not(:disabled) {
+:where([data-hover-enabled]) .ui-number-step:hover:not(:disabled) {
   background: var(--hover);
   color: var(--green);
 }
@@ -415,6 +425,51 @@ textarea {
   padding: 18px;
   background: #10182077;
   backdrop-filter: blur(4px);
+}
+.vocal-project-help-dialog {
+  width: min(620px, calc(100vw - 36px));
+  max-height: 85dvh;
+}
+.ui-field-label-row > .vocal-project-help-button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+}
+.vocal-project-error {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.vocal-project-format-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.desktop-program-vocal-project-formats .vocal-project-format-list {
+  padding: 4px 20px 12px;
+}
+.vocal-project-format-list li {
+  padding: 12px 0;
+}
+.vocal-project-format-list li + li {
+  border-top: 1px solid var(--line);
+}
+.vocal-project-format-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.vocal-project-format-heading span,
+.vocal-project-format-list p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.vocal-project-format-list p {
+  margin: 4px 0 0;
 }
 .ui-disclosure > button {
   display: flex;

@@ -106,7 +106,7 @@
   border-color: var(--line);
   box-shadow: 0 1px 2px #00000007;
 }
-[data-style='fluent'] .category-card:hover {
+:where([data-hover-enabled])[data-style='fluent'] .category-card:hover {
   border-color: var(--green);
   background: var(--hover);
 }
@@ -237,7 +237,7 @@
 [data-style='glass'] .category-card {
   padding-block: 30px;
 }
-[data-style='glass'] .category-card:hover {
+:where([data-hover-enabled])[data-style='glass'] .category-card:hover {
   background: var(--hover);
   box-shadow:
     inset 0 1px 0 #ffffffaa,
@@ -355,7 +355,7 @@
     inset -2px -2px 0 #00000025,
     2px 2px 0 #00000015;
 }
-[data-style='minecraft'] .category-card:hover {
+:where([data-hover-enabled])[data-style='minecraft'] .category-card:hover {
   background: var(--hover);
   box-shadow:
     inset 2px 2px 0 #ffffff80,

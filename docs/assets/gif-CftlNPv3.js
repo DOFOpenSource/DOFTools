@@ -1,0 +1,1 @@
+import{ad as t}from"./index-B7yzGk8M.js";import{r as i}from"./worker-client-D6ui5XPU.js";function p(r,e,o){return t(r,128),i(new Worker(new URL("/assets/gif.worker-eYlmSP98.js",import.meta.url),{type:"module"}),{...r,mode:o},e)}export{p as convertGif};

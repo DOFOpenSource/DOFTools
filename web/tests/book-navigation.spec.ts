@@ -28,7 +28,7 @@ test('every Genshin route uses one persistent binding and retains tool and AI co
   const topbar = await page.locator('.topbar').boundingBox()
 
   await page.locator('.all-tools-nav').click()
-  await expect(page.locator('.tool-list-card')).toHaveCount(17)
+  await expect(page.locator('.tool-list-card')).toHaveCount(19)
   await page.getByRole('searchbox', { name: '搜索关键词' }).fill('image compress')
   await expect(page.locator('.tool-list-card')).toHaveCount(1)
   await expect(page.locator('.book-binding')).toHaveAttribute('data-persistent', 'yes')
@@ -52,19 +52,19 @@ test('every Genshin route uses one persistent binding and retains tool and AI co
   expect(errors).toEqual([])
 })
 
-test('many ribbon bookmarks scroll without shrinking links, pins or the footer', async ({
+test('many ribbon bookmarks scroll without shrinking links or pins', async ({
   page,
 }) => {
   await useTheme(page, 'genshin')
   await page.setViewportSize({ width: 1440, height: 760 })
   await page.goto('/tools')
-  await expect(page.locator('.tool-list-card')).toHaveCount(17)
+  await expect(page.locator('.tool-list-card')).toHaveCount(19)
   const ids = await page
     .locator('.tool-list-link')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(6)))
   await page.evaluate((ids) => localStorage.setItem('fufu:pinned-tools', JSON.stringify(ids)), ids)
   await page.reload()
-  await expect(page.locator('.pinned-tool-row')).toHaveCount(17)
+  await expect(page.locator('.pinned-tool-row')).toHaveCount(ids.length)
   const dimensions = await page.evaluate(() => {
     const nav = document.querySelector('.sidebar-nav')!
     const sidebar = document.querySelector('.sidebar')!
@@ -74,14 +74,14 @@ test('many ribbon bookmarks scroll without shrinking links, pins or the footer',
       ),
       navScrolls: nav.scrollHeight > nav.clientHeight,
       sidebarScrolls: sidebar.scrollHeight > sidebar.clientHeight,
-      footerBottom: document.querySelector('.sidebar-bottom')!.getBoundingClientRect().bottom,
+      navBottom: nav.getBoundingClientRect().bottom,
       clipped: getComputedStyle(document.querySelector('.pinned-tool-row a')!).clipPath,
     }
   })
   expect(dimensions.links.every((height) => height >= 48)).toBe(true)
   expect(dimensions.navScrolls).toBe(true)
   expect(dimensions.sidebarScrolls).toBe(false)
-  expect(dimensions.footerBottom).toBeLessThanOrEqual(760)
+  expect(dimensions.navBottom).toBeLessThanOrEqual(760)
   expect(dimensions.clipped).toBe('none')
   await page.locator('.pinned-tool-row').last().locator('a').click()
   await expect(page.locator('.registered-tool-nav')).toBeVisible()
@@ -102,7 +102,7 @@ for (const style of ['genshin', 'endfield']) {
     await expect(material).toHaveAttribute('aria-hidden', 'true')
     const bounds = await material.boundingBox()
     expect(bounds!.y).toBeGreaterThanOrEqual((await page.locator('.topbar').boundingBox())!.height)
-    await expect(page.locator('.tool-list-card')).toHaveCount(17)
+    await expect(page.locator('.tool-list-card')).toHaveCount(19)
     await expect(material).toHaveCount(0)
     await page.goBack()
     await expect(page.locator('html')).toHaveAttribute('data-route-direction', 'back')
@@ -119,7 +119,7 @@ for (const style of ['genshin', 'endfield']) {
     await expect(page.locator('html')).not.toHaveAttribute('data-route-transition')
     await page.getByRole('switch', { name: '切页动画', exact: true }).click()
     await page.locator('.all-tools-nav').click()
-    await expect(page.locator('.tool-list-card')).toHaveCount(17)
+    await expect(page.locator('.tool-list-card')).toHaveCount(19)
     await expect(material).toHaveCount(0)
     await expect(page.locator('html')).not.toHaveAttribute('data-route-transition')
   })

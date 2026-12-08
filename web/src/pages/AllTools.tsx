@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ChevronRight, FolderOpen, Monitor, Search, X } from 'lucide-react'
 import { toolTags, isToolTag } from '../data/tags'
 import { useLocale } from '../lib/i18n'
+import { useHoverEnabled } from '../lib/hover'
 import { useAppearance } from '../lib/appearance'
 import { toolRegistry } from '../tools/registry'
 import { filterTools } from '../lib/tool-filter'
@@ -34,6 +35,7 @@ export function AllTools({
   onOpenProgram?: (program: DesktopProgram) => void
 }) {
   const { t, resolve } = useLocale()
+  const hoverEnabled = useHoverEnabled()
   const { style } = useAppearance()
   const [selectedTool, setSelectedTool] = useState<string>()
   const [routeParams, setRouteParams] = useSearchParams()
@@ -205,7 +207,8 @@ export function AllTools({
                       type="button"
                       key={key}
                       className={launchpad ? 'desktop-app-tile' : 'desktop-catalog-row'}
-                      title={description}
+                      title={hoverEnabled ? description : undefined}
+                      aria-description={hoverEnabled ? undefined : description}
                       aria-label={label}
                       aria-pressed={explorer ? selectedTool === key : undefined}
                       {...desktopAppDragProps(app)}

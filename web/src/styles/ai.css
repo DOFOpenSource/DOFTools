@@ -285,7 +285,7 @@
   font-size: 12px;
   flex-shrink: 0;
 }
-.ai-tool-card:hover {
+:where([data-hover-enabled]) .ai-tool-card:hover {
   background: var(--hover);
 }
 .ai-output-file {

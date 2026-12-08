@@ -51,7 +51,7 @@
   height: 10px;
   left: 0;
 }
-.themed-scrollbar:hover .themed-scroll-thumb,
+:where([data-hover-enabled]) .themed-scrollbar:hover .themed-scroll-thumb,
 .themed-scrollbar:focus-visible .themed-scroll-thumb,
 .themed-scrollbar.is-dragging .themed-scroll-thumb {
   background: var(--green);

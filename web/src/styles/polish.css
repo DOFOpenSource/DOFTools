@@ -84,9 +84,6 @@ html[lang='en'] .sidebar-ai strong {
 html[lang='en'] .sidebar-ai strong > span {
   display: none;
 }
-html[lang='en'] .sidebar-style-note {
-  flex-wrap: wrap;
-}
 html[lang='en'] .opening h1 {
   overflow-wrap: break-word;
 }

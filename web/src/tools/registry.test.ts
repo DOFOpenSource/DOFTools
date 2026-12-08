@@ -38,10 +38,17 @@ const context = () => ({
 })
 
 describe('shared tool registry', () => {
-  it('requires nonempty valid unique tags and accepts multiple tags', () => {
+  it('assigns Other to an untagged definition without changing the original', () => {
     const registry = new ToolRegistry()
-    for (const tags of [[], ['other', 'other'], ['missing']] as ToolDefinition['tags'][])
-      expect(() => registry.register({ ...sample(), tags })).toThrow()
+    const tool = { ...sample(), tags: [] }
+    registry.register(tool)
+    expect(registry.get(tool.id)?.tags).toEqual(['other'])
+    expect(tool.tags).toEqual([])
+  })
+  it('rejects invalid or duplicate tags and accepts multiple tags', () => {
+    const registry = new ToolRegistry()
+    for (const tags of ['other', ['other', 'other'], ['missing']])
+      expect(() => registry.register({ ...sample(), tags: tags as ToolDefinition['tags'] })).toThrow()
     registry.register({ ...sample(), tags: ['video', 'parse'] })
     expect(registry.get('test-sum')?.tags).toEqual(['video', 'parse'])
   })

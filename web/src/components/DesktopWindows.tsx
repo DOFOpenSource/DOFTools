@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Grip, Minus, PanelsTopLeft, Square, X } from 'lucide-react'
 import { isDesktopStyle, useAppearance } from '../lib/appearance'
+import { useHoverEnabled } from '../lib/hover'
 import { useLocale } from '../lib/i18n'
 import { useWindowMotion, type WindowBounds } from '../lib/use-window-motion'
 import { toolRegistry, ToolWorkspace } from '../tools'
@@ -207,6 +208,7 @@ function DesktopWindowFrame({
 }) {
   const { t, resolve } = useLocale()
   const { style } = useAppearance()
+  const hoverEnabled = useHoverEnabled()
   const { id, app, maximized, minimized, closing } = item
   const minimum = minimumSize(app)
   const title = resolve(desktopAppTitle(app, style))
@@ -331,7 +333,7 @@ function DesktopWindowFrame({
               key={action}
               type="button"
               data-action={action}
-              title={controls[action].label}
+              title={hoverEnabled ? controls[action].label : undefined}
               aria-label={controls[action].label}
               onClick={controls[action].run}
             >
@@ -345,7 +347,11 @@ function DesktopWindowFrame({
       >
         <PageBoundary>
           {app.kind === 'tool' ? (
-            <ToolWorkspace tool={app.tool} compact />
+            <ToolWorkspace
+              tool={app.tool}
+              compact
+              onOpenVocalProjectFormats={() => manager.openProgram('vocal-project-formats')}
+            />
           ) : (
             renderProgram(app.program, item)
           )}
@@ -355,7 +361,7 @@ function DesktopWindowFrame({
         <button
           type="button"
           className="desktop-resize"
-          title={resizeLabel}
+          title={hoverEnabled ? resizeLabel : undefined}
           aria-label={resizeLabel}
           onPointerDown={start}
           onPointerMove={(event) => drag(event, true)}

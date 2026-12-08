@@ -44,7 +44,8 @@ async function currentRelease(
     signal,
   })
   if (!response.ok) return null
-  const data: { version?: unknown } = await response.json()
+  const data: { active?: unknown; version?: unknown } = await response.json()
+  if (data.active === false) return null
   const format = channel === 'beta' ? /^\d+\.\d+\.\d+ Beta$/ : /^\d+\.\d+\.\d+$/
   return typeof data.version === 'string' && format.test(data.version)
     ? { channel, version: data.version }

@@ -60,7 +60,7 @@
   opacity: 0.8;
   background: transparent;
 }
-.opening-skip:hover {
+:where([data-hover-enabled]) .opening-skip:hover {
   opacity: 1;
 }
 .opening-endfield {

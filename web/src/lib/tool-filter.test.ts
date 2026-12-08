@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { builtinTools } from '../tools/builtins'
+import { ToolRegistry } from '../tools/registry'
+import { vocalProjectToolId } from '../tools/vocal-project-formats'
 import { filterTools } from './tool-filter'
 
 describe('multi-tag tool discovery', () => {
@@ -15,7 +17,7 @@ describe('multi-tag tool discovery', () => {
       'share-link',
       'social-link',
     ])
-    expect(filterTools(builtinTools, '', [])).toHaveLength(17)
+    expect(filterTools(builtinTools, '', [])).toEqual(builtinTools)
     expect(filterTools(builtinTools, '', ['online']).map((tool) => tool.id)).toEqual([
       'share-link',
       'social-link',
@@ -23,6 +25,16 @@ describe('multi-tag tool discovery', () => {
     expect(
       filterTools(builtinTools, '', ['online', 'video', 'parse']).map((tool) => tool.id),
     ).toEqual(['social-link'])
+  })
+  it('shows the untagged vocal project converter under Other only', () => {
+    const registry = new ToolRegistry()
+    for (const tool of builtinTools) registry.register(tool)
+    const tool = registry.get(vocalProjectToolId)
+    const tools = registry.list()
+    expect(tool?.tags).toEqual(['other'])
+    expect(filterTools(tools, '', ['other'])).toContain(tool)
+    expect(filterTools(tools, '', ['audio'])).not.toContain(tool)
+    expect(filterTools(tools, '', ['document'])).not.toContain(tool)
   })
   it('combines the intersection with bilingual task search and conversion direction', () => {
     expect(filterTools(builtinTools, '哔哩哔哩', ['parse'])[0].id).toBe('social-link')

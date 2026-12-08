@@ -29,10 +29,10 @@ function OutputName() {
 | -------------------- | -------------------- | --------------------------------------- |
 | TextField / TextArea | string               | placeholder                             |
 | NumberField          | number 或空字符串    | min、max、step                          |
-| Select               | string               | options: { value, label }[]             |
+| Select               | string               | options: { value, label }[]、labelAction |
 | Slider               | number               | min、max、step                          |
 | Checkbox / Switch    | boolean              | —                                       |
-| FilePicker           | File[]               | accept、multiple                        |
+| FilePicker           | File[]               | accept、multiple、fileTypeDescription   |
 | Progress             | 0 到 1，省略则不确定 | label                                   |
 | Tabs                 | string               | options，支持方向键 / Home / End        |
 | Button               | —                    | variant、原生 button 属性               |
@@ -51,7 +51,7 @@ function OutputName() {
 2. 在 `src/tools/index.ts` 导入定义并调用 `toolRegistry.register(definition)`。
 3. `/tool/<id>` 自动提供 `ToolWorkspace`；标签筛选、搜索与固定入口自动读取注册表。
 
-定义包含 `id`、`title`、`description`、`tags`、`fields`、`initialValues`、`inputSchema`、`execute`。`fields` 是区分联合类型，支持 text、textarea、number、slider、select、checkbox、switch、files。名称、说明、字段标签、帮助、占位符、选项标签及结果摘要均使用 `LocalizedText`：`{'zh-CN': string, en: string}`，可通过 `bilingual(中文, English)` 创建。注册时校验双语言完整性。
+定义包含 `id`、`title`、`description`、`tags`、`fields`、`initialValues`、`inputSchema`、`execute`。`fields` 是区分联合类型，支持 text、textarea、number、slider、select、checkbox、switch、files。名称、说明、字段标签、帮助、占位符、选项标签及结果摘要均使用 `LocalizedText`：`{'zh-CN': string, en: string}`，可通过 `bilingual(中文, English)` 创建。注册时校验双语言完整性。文件字段可指定双语 `fileTypeDescription`；只有 `accept` 由扩展名组成且浏览器支持自定义筛选时才使用，否则回退到文件 input。
 
 `icon` 可提供 `lucide-react` 的 `LucideIcon`，表示工具本身，独立于标签图标。内置工具在 `src/tools/icons.ts` 中分别指定不同图标，定义函数的 ID 类型保证新增内置工具时必须添加映射。`src/components/ToolIcon.tsx` 统一目录、首页、固定栏、工作台和 AI 推荐的显示；图标对辅助技术隐藏，链接和标题名称保留原文。外部定义未提供图标时使用扳手图标。
 
@@ -106,7 +106,7 @@ const definition: ToolDefinition = {
 - `ToolResult.summary` 用于聊天说明，`files` 中的 Blob 用于预览和下载；只将摘要、文件名、类型和大小送回模型，不序列化 Blob 或预览 ReactNode。需要视觉处理的工具可读取文件字段中的真实图片。
 - 成功调用后直接展示实际卡片或文件结果，立即完成当前消息，避免第二轮生成复述输出。错误参数可由模型重试，每条消息最多四轮生成；同一成功调用及参数在单次消息内复用结果，避免重复执行。长任务使用 `signal` 和 `onProgress`，页内导航期间继续执行；关闭助手取消任务并释放模型。
 
-`ToolDefinition.ai` 与 `toolRegistry.invoke()` 保留给显式调用方，但助手推荐和上传处理使用上面的统一 UI 执行路径，无需为新工具重复实现 AI 版本。正式注册表有 18 个工具入口；测试工具仍只在测试页面按需注册。音频与 MIDI 工具可绑定上传文件直接执行；视频替换音频使用 videoFiles / audioFiles 两个文件字段，AI 调用需显式绑定对应附件；网盘和社交链接解析没有文件字段，助手只推荐前往工具页面使用。
+`ToolDefinition.ai` 与 `toolRegistry.invoke()` 保留给显式调用方，但助手推荐和上传处理使用上面的统一 UI 执行路径，无需为新工具重复实现 AI 版本。内置注册表有 19 个工具入口；测试工具仍只在测试页面按需注册。音频、MIDI 与歌唱工程转换工具可绑定上传文件直接执行；视频替换音频使用 videoFiles / audioFiles 两个文件字段，AI 调用需显式绑定对应附件；网盘和社交链接解析没有文件字段，助手只推荐前往工具页面使用。
 
 聊天、上传的附件和结果文件通过 IndexedDB 结构化保存；刷新后可继续查看和下载，模型会回到未开启状态。清空对话清除持久记录，关闭助手保留历史。界面语言切换即时翻译工具卡片和结果摘要，文件名及生成的聊天原文不被改写。
 
@@ -118,7 +118,7 @@ Fluent 主题保留稳定的 FluentProvider 和调色板，共享自绘控件与
 
 ## 多标签与社交解析适配器
 
-`tags` 为非空、不重复的 `ToolTagId[]`，取值来自 `web/src/data/tags.ts`：image、video、audio、document、parse、online、other。online 的中英文名称为“仅联网 / Online only”，表示需要调用外部 API；目前添加到 share-link 与 social-link，其余工具本地处理。所有工具页 `/tools` 的重复查询参数 `tag` 使用 AND 筛选，与 `q` 搜索共同生效。工具注册时校验标签；展示、搜索和固定入口共用注册表。固定偏好键为 `fufu:pinned-tools`，只保存在浏览器。旧 `/category/:id` 自动重定向，保留其他查询参数。侧栏导航 data-scroll-area 共用主题滚动条；导航直接子项与侧栏其他区域不收缩，固定项溢出时独立滚动。
+`tags` 为不重复的 `ToolTagId[]`，取值来自 `web/src/data/tags.ts`：image、video、audio、document、parse、online、other。注册时校验标签；`[]` 自动归入 `other`，展示、搜索和固定入口共用注册表中的有效标签。online 的中英文名称为“仅联网 / Online only”，表示需要调用外部 API；目前添加到 share-link 与 social-link，其余工具本地处理。所有工具页 `/tools` 的重复查询参数 `tag` 使用 AND 筛选，与 `q` 搜索共同生效。固定偏好键为 `fufu:pinned-tools`，只保存在浏览器。旧 `/category/:id` 自动重定向，保留其他查询参数。侧栏导航 data-scroll-area 共用主题滚动条；导航直接子项与侧栏其他区域不收缩，固定项溢出时独立滚动。
 
 26.2.2 的 `web/src/tools/processors/social-service.ts` 实现 `SocialResolver`：签名 `(link: SocialLink, context: ToolRunContext) => Promise<SocialResolution>`；输入含平台与规范化 HTTPS 链接，输出含可选标题和非空媒体数组。`SocialMedia` 含 kind（video / audio / image）、HTTP(S) url，以及可选 label、width、height、size、format、codec。平台识别和结果控件分别位于 social-parser.ts / social-links.tsx，19 个平台共用同一接口，解析由 API 服务完成，无需用户自备代理；用户可选择画质、音轨或图片，并打开 / 复制所选直链。
 
@@ -133,6 +133,8 @@ Fluent 主题保留稳定的 FluentProvider 和调色板，共享自绘控件与
 26.2.8 使用 BookSpread 在所有原神页面创建两份真实纸页 DOM。RouteTransition 分别命名 book-left / book-right 进行中央书脊铰链、正反面 180° 翻页，BookTurnMaterial 只保留接触投影；RouteBook 内挂载书边导航。非原神主题通过 display: contents 保持现有布局，终末地工作台继续左右分栏。手机纵向阅读，缺少快照 API 时入场，减少动态时跳过。TerminalScanMaterial 的扫描光晕仅保留在光条左侧。AI 空 assistant 消息根据 item.thinking 区分“正在思考”与“正在生成回答”，off 模式继续传入 enable_thinking=false。
 
 批量独立文件工具在 builtins.define 通过 processors/batch.runBatch 逐份调用原处理器，每次注入单文件 values.files，并映射整批进度与当前文件状态。局部失败写入结果 details，同名输出自动重命名；全部失败抛错，取消停止后续文件。图片转 PDF 保持合并输入；视频音频替换仍使用两个独立单文件字段。共享 FilePicker 的 multiple 模式累积添加、按名称 / 大小 / 修改时间去重、取消选择不清空。
+
+`vocal-project-convert` 的文件字段 `files` 恰好接收一个项目，`format` 取 `vocal-project-formats.ts` 中的可写 ID 或 `all`。该表决定文件接受的扩展名与输入 / 输出说明；CCST、UST、TSMSLN 等单轨格式只在输入表中。CCST 的 `Definition` 由浏览器 XML API 包成供引擎读取的 CCS `Scenario`。Worker 先读取到 OpenSVIP 内部模型，再按目标写出并回读核对歌唱轨和音符；VPR 自动保留可用的内嵌音频，并验证音频条目与轨道引用。`format=all` 用 zip.js 打包成功文件。取消、结束或关闭工具窗口都会释放 Worker。说明入口放在目标格式标签之后，使用普通弹窗或独立 `vocal-project-formats` 桌面程序，程序不占默认桌面图标。
 
 26.2.8 新增 kugou-decrypt，音频标签和 KeyRound 独立图标。kugou.ts 校验文件并启动 Worker；kugou.worker.ts 当时依据内容魔数与版本分派 v2 / v3 / v5，kugou-v2.ts 当时加载 gzip 掩码；26.2.11 已改为本地查表。kugou-crypto.ts 提供 KGM v3、MD5、Tencent TEA 与 QMC Map / RC4；kugou-keys.ts 本地读取 Windows 加密 / 明文 SQLite、Android MMKV 与 JSON。音乐值 files 为多文件数组，可选 keyFiles 接受空数组，可选 ekey 为单密钥或 JSON；不读取系统目录、不上传或保存密钥。输出按实际音频头识别，未知版本和错误密钥报错。
 

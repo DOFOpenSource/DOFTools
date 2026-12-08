@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import type { ChoiceOption, ValueControlProps } from './controls'
@@ -13,6 +13,7 @@ interface Placement {
 /** Shared, themeable listbox. Focus stays on the trigger for keyboard and touch AT. */
 export function SelectControl({
   label,
+  labelAction,
   value,
   onValueChange,
   options,
@@ -21,7 +22,7 @@ export function SelectControl({
   required,
   help,
   error,
-}: ValueControlProps<string> & { options: readonly ChoiceOption[] }) {
+}: ValueControlProps<string> & { options: readonly ChoiceOption[]; labelAction?: ReactNode }) {
   const id = useId(),
     listId = `${id}-list`
   const trigger = useRef<HTMLButtonElement>(null),
@@ -201,11 +202,21 @@ export function SelectControl({
     }
   }
 
+  const fieldLabel = (
+    <label id={`${id}-label`} htmlFor={id}>
+      {label}
+    </label>
+  )
   return (
     <div className={`ui-field ${error ? 'invalid' : ''}`}>
-      <label id={`${id}-label`} htmlFor={id}>
-        {label}
-      </label>
+      {labelAction ? (
+        <div className="ui-field-label-row">
+          {fieldLabel}
+          {labelAction}
+        </div>
+      ) : (
+        fieldLabel
+      )}
       <button
         ref={trigger}
         id={id}
@@ -260,7 +271,9 @@ export function SelectControl({
                 data-value={option.value}
                 data-active={index === active}
                 className="ui-select-option"
-                onPointerMove={() => setActiveValue(option.value)}
+                onPointerMove={(event) => {
+                  if (event.pointerType === 'mouse') setActiveValue(option.value)
+                }}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => choose(index)}
               >
